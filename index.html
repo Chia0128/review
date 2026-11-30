@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>題庫</title>
+  <title>氣象普考全科複習題庫（雲端同步版）</title>
   <style>
     :root {
       --primary: #2563eb;
@@ -18,9 +18,10 @@
     body { background: var(--bg); color: var(--text); margin: 0; padding: 16px; line-height: 1.6; }
     .container { max-width: 800px; margin: 0 auto; }
     header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
-    h1 { font-size: 1.4rem; margin: 0; color: #0f172a; }
-    .btn { background: var(--primary); color: #fff; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-size: 0.9rem; }
+    h1 { font-size: 1.35rem; margin: 0; color: #0f172a; }
+    .btn { background: var(--primary); color: #fff; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-size: 0.88rem; }
     .btn:hover { background: var(--primary-hover); }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
     .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
     .btn-outline:hover { background: #f1f5f9; }
     .btn-danger { background: #ef4444; }
@@ -29,7 +30,8 @@
     input, select, textarea { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.95rem; }
     .search-box { flex: 2; min-width: 200px; }
     .filter-box { flex: 1; min-width: 140px; }
-    .form-panel { background: var(--card); padding: 18px; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 20px; display: none; }
+    .panel { background: var(--card); padding: 20px; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 20px; }
+    .form-panel { display: none; }
     .form-panel.active { display: block; }
     .form-row { display: flex; gap: 10px; margin-bottom: 12px; }
     .form-group { margin-bottom: 12px; width: 100%; }
@@ -44,191 +46,283 @@
     .ans-img { max-width: 100%; border-radius: 6px; margin-top: 10px; border: 1px solid var(--border); display: block; cursor: zoom-in; }
     .preview-wrap { margin-top: 8px; position: relative; display: inline-block; }
     .preview-wrap img { max-height: 160px; border-radius: 6px; border: 1px solid var(--border); }
-    .hidden { display: none; }
+    .hidden { display: none !important; }
     .card-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
     .empty { text-align: center; color: var(--muted); padding: 40px 0; }
-    .storage-info { font-size: 0.78rem; color: var(--muted); margin-bottom: 12px; text-align: right; }
+    .status-bar { font-size: 0.8rem; color: var(--muted); margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .sync-tag { color: #059669; font-weight: 600; }
   </style>
 </head>
 <body>
   <div class="container">
-    <header>
-      <h1>🌦️ 氣象普考全科複習庫</h1>
-      <div style="display:flex; gap:8px;">
-        <button class="btn" onclick="toggleForm()">＋ 新增考題</button>
-        <button class="btn btn-outline" onclick="exportData()">匯出備份</button>
-        <button class="btn btn-outline" onclick="document.getElementById('importFile').click()">匯入</button>
-        <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)" />
+    <!-- 登入設定畫面（未綁定 Token 時顯示，確保空殼不外洩任何資料） -->
+    <div id="authPanel" class="panel hidden" style="margin-top: 30px;">
+      <h2 style="margin-top:0;">🔐 雲端私人題庫連線設定</h2>
+      <p style="font-size:0.9rem; color:var(--muted);">資料僅存於你自己的 GitHub 私人倉庫。金鑰只會保存在本機瀏覽器中，不會上傳至公開網頁。</p>
+      <div class="form-group">
+        <label>GitHub 帳號名稱 (Username)</label>
+        <input type="text" id="cfgOwner" placeholder="例如：your-github-name" />
       </div>
-    </header>
+      <div class="form-group">
+        <label>私人資料倉庫名稱 (Repository)</label>
+        <input type="text" id="cfgRepo" value="meteo-data" placeholder="預設為 meteo-data" />
+      </div>
+      <div class="form-group">
+        <label>專屬鑰匙 (Fine-grained Token)</label>
+        <input type="password" id="cfgToken" placeholder="貼上 github_pat_ 開頭的字串" />
+      </div>
+      <button class="btn" id="connectBtn" style="width:100%; padding:10px;" onclick="connectGitHub()">連線並載入雲端題庫</button>
+    </div>
 
-    <div id="storageInfo" class="storage-info">載入題庫中...</div>
+    <!-- 主應用程式畫面 -->
+    <div id="appPanel" class="hidden">
+      <header>
+        <h1>🌦️ 氣象普考全科複習庫</h1>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="btn" onclick="toggleForm()">＋ 新增考題</button>
+          <button class="btn btn-outline" onclick="syncFromCloud(true)">🔄 重新同步</button>
+          <button class="btn btn-outline" onclick="exportData()">匯出</button>
+          <button class="btn btn-outline" onclick="document.getElementById('importFile').click()">匯入</button>
+          <button class="btn btn-outline" onclick="logout()" title="在公用電腦使用完畢請按此登出">登出</button>
+          <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)" />
+        </div>
+      </header>
 
-    <!-- 新增 / 編輯表單 -->
-    <div id="formPanel" class="form-panel">
-      <h3 id="formTitle" style="margin-top:0;">新增考題</h3>
-      <input type="hidden" id="editId" />
-      <div class="form-row">
-        <div class="form-group">
-          <label>考科分類</label>
-          <select id="category">
-            <option value="天氣學">天氣學</option>
-            <option value="大氣科學">大氣科學</option>
-            <option value="大氣測計學">大氣測計學</option>
-            <option value="國文">國文</option>
-            <option value="英文">英文</option>
-            <option value="法學">法學</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label>考題年度 / 來源</label>
-          <input type="text" id="year" placeholder="例如：113普考、112地特、W1練習" />
-        </div>
+      <div class="status-bar">
+        <span id="syncStatus" class="sync-tag">☁️ 雲端已同步</span>
+        <span id="storageInfo">載入中...</span>
       </div>
-      <div class="form-group">
-        <label>考題題目（建議輸入關鍵字方便日後搜尋）</label>
-        <textarea id="question" rows="3" placeholder="輸入完整考題內容..."></textarea>
-      </div>
-      <div class="form-group">
-        <label>擬答 / 因果鏈 / 筆記文字（選填，可只放照片）</label>
-        <textarea id="answer" rows="4" placeholder="輸入關鍵字、法條重點或補充說明..."></textarea>
-      </div>
-      <div class="form-group">
-        <label>📷 附加答案 / 筆記照片（大容量模式，可直接拍照或選相簿）</label>
-        <input type="file" id="imageInput" accept="image/*" onchange="handleImageUpload(event)" />
-        <div id="imagePreviewWrap" class="preview-wrap hidden">
-          <img id="imagePreview" src="" alt="預覽圖" />
-          <div style="margin-top:4px;">
-            <button type="button" class="btn btn-danger" style="padding:4px 10px; font-size:0.8rem;" onclick="removeCurrentImage()">移除這張照片</button>
+
+      <!-- 新增 / 編輯表單 -->
+      <div id="formPanel" class="panel form-panel">
+        <h3 id="formTitle" style="margin-top:0;">新增考題</h3>
+        <input type="hidden" id="editId" />
+        <div class="form-row">
+          <div class="form-group">
+            <label>考科分類</label>
+            <select id="category">
+              <option value="天氣學">天氣學</option>
+              <option value="大氣科學">大氣科學</option>
+              <option value="大氣測計學">大氣測計學</option>
+              <option value="國文">國文</option>
+              <option value="英文">英文</option>
+              <option value="法學">法學</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>考題年度 / 來源</label>
+            <input type="text" id="year" placeholder="例如：113普考、112地特、W1練習" />
           </div>
         </div>
+        <div class="form-group">
+          <label>考題題目（建議輸入關鍵字方便日後搜尋）</label>
+          <textarea id="question" rows="3" placeholder="輸入完整考題內容..."></textarea>
+        </div>
+        <div class="form-group">
+          <label>擬答 / 因果鏈 / 筆記文字（選填，可只放照片）</label>
+          <textarea id="answer" rows="4" placeholder="輸入關鍵字、法條重點或補充說明..."></textarea>
+        </div>
+        <div class="form-group">
+          <label>📷 附加答案 / 筆記照片（自動壓縮並同步至私人雲端）</label>
+          <input type="file" id="imageInput" accept="image/*" onchange="handleImageUpload(event)" />
+          <div id="imagePreviewWrap" class="preview-wrap hidden">
+            <img id="imagePreview" src="" alt="預覽圖" />
+            <div style="margin-top:4px;">
+              <button type="button" class="btn btn-danger" style="padding:4px 10px; font-size:0.8rem;" onclick="removeCurrentImage()">移除這張照片</button>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex; gap:8px; justify-content:flex-end;">
+          <button class="btn btn-outline" onclick="resetForm()">取消</button>
+          <button class="btn" id="saveBtn" onclick="saveItem()">儲存並同步至雲端</button>
+        </div>
       </div>
-      <div style="display:flex; gap:8px; justify-content:flex-end;">
-        <button class="btn btn-outline" onclick="resetForm()">取消</button>
-        <button class="btn" onclick="saveItem()">儲存題目</button>
+
+      <!-- 搜尋與篩選列 -->
+      <div class="controls">
+        <input type="text" id="searchInput" class="search-box" placeholder="🔍 搜尋題目、答案關鍵字或年度..." oninput="renderList()" />
+        <select id="filterCategory" class="filter-box" onchange="renderList()">
+          <option value="ALL">全部科目 (6科)</option>
+          <option value="天氣學">天氣學</option>
+          <option value="大氣科學">大氣科學</option>
+          <option value="大氣測計學">大氣測計學</option>
+          <option value="國文">國文</option>
+          <option value="英文">英文</option>
+          <option value="法學">法學</option>
+        </select>
       </div>
-    </div>
 
-    <!-- 搜尋與篩選列 -->
-    <div class="controls">
-      <input type="text" id="searchInput" class="search-box" placeholder="🔍 搜尋題目、答案關鍵字或年度..." oninput="renderList()" />
-      <select id="filterCategory" class="filter-box" onchange="renderList()">
-        <option value="ALL">全部科目</option>
-        <option value="天氣學">天氣學</option>
-        <option value="大氣科學">大氣科學</option>
-        <option value="大氣測計學">大氣測計學</option>
-        <option value="國文">國文</option>
-        <option value="英文">英文</option>
-        <option value="法學">法學</option>
-      </select>
+      <!-- 題目列表 -->
+      <div id="listContainer"></div>
     </div>
-
-    <!-- 題目列表 -->
-    <div id="listContainer"></div>
   </div>
 
   <script>
-    const DB_NAME = 'MeteoExamDB';
-    const STORE_NAME = 'questions';
-    const LEGACY_STORAGE_KEY = 'meteo_exam_notes_v1';
-    let db = null;
+    const CFG_KEY = 'meteo_github_sync_cfg';
+    const DATA_FILE = 'data.json';
+    let config = JSON.parse(localStorage.getItem(CFG_KEY) || 'null');
     let items = [];
+    let currentFileSha = null;
     let currentImageBase64 = '';
 
-    // 初始化 IndexedDB 大容量資料庫
-    function initDB() {
-      return new Promise((resolve, reject) => {
-        const request = indexedDB.open(DB_NAME, 1);
-        request.onupgradeneeded = (e) => {
-          const database = e.target.result;
-          if (!database.objectStoreNames.contains(STORE_NAME)) {
-            database.createObjectStore(STORE_NAME, { keyPath: 'id' });
+    // 支援中文與大檔案的安全 Base64 編碼/解碼
+    function utf8ToBase64(str) {
+      const bytes = new TextEncoder().encode(str);
+      let binary = '';
+      const chunkSize = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunkSize) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+      }
+      return btoa(binary);
+    }
+
+    function base64ToUtf8(b64) {
+      const binary = atob(b64.replace(/\s/g, ''));
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      return new TextDecoder().decode(bytes);
+    }
+
+    function setSyncStatus(text, isError = false) {
+      const el = document.getElementById('syncStatus');
+      el.innerText = text;
+      el.style.color = isError ? '#dc2626' : '#059669';
+    }
+
+    async function connectGitHub() {
+      const owner = document.getElementById('cfgOwner').value.trim();
+      const repo = document.getElementById('cfgRepo').value.trim() || 'meteo-data';
+      const token = document.getElementById('cfgToken').value.trim();
+      if (!owner || !token) return alert('請填寫 GitHub 帳號與專屬鑰匙！');
+
+      const btn = document.getElementById('connectBtn');
+      btn.disabled = true;
+      btn.innerText = '連線驗證中...';
+
+      config = { owner, repo, token };
+      const ok = await syncFromCloud(false, true);
+      btn.disabled = false;
+      btn.innerText = '連線並載入雲端題庫';
+
+      if (ok) {
+        localStorage.setItem(CFG_KEY, JSON.stringify(config));
+        document.getElementById('authPanel').classList.add('hidden');
+        document.getElementById('appPanel').classList.remove('hidden');
+      }
+    }
+
+    function logout() {
+      if (!confirm('確定要登出並清除這台裝置上的金鑰嗎？（雲端題目不會被刪除）')) return;
+      localStorage.removeItem(CFG_KEY);
+      location.reload();
+    }
+
+    // 從私人倉庫讀取 data.json（支援大於 1MB 含大量照片的檔案）
+    async function syncFromCloud(showToast = false, isInitialConnect = false) {
+      setSyncStatus('🔄 正在從雲端同步...');
+      const url = `https://api.github.com/repos/${config.owner}/${config.repo}/contents/${DATA_FILE}?t=${Date.now()}`;
+      try {
+        const res = await fetch(url, {
+          headers: {
+            'Authorization': `Bearer ${config.token}`,
+            'Accept': 'application/vnd.github+json'
           }
-        };
-        request.onsuccess = (e) => {
-          db = e.target.result;
-          resolve(db);
-        };
-        request.onerror = (e) => reject(e);
-      });
+        });
+
+        if (res.status === 404) {
+          // 第一次使用，私人倉庫尚未建立 data.json
+          currentFileSha = null;
+          items = [];
+          renderList();
+          updateStorageInfo();
+          setSyncStatus('☁️ 已連線（尚無雲端題目，新增第一題後自動建立）');
+          return true;
+        }
+
+        if (!res.ok) {
+          const errMsg = res.status === 401 ? '金鑰無效或已過期' : (res.status === 403 ? '權限不足，請確認 Contents 設為 Read and write' : `連線失敗 (${res.status})`);
+          if (isInitialConnect) alert(`連線失敗：${errMsg}\n請檢查帳號、倉庫名稱與 Token 是否正確。`);
+          setSyncStatus(`❌ ${errMsg}`, true);
+          return false;
+        }
+
+        const data = await res.json();
+        currentFileSha = data.sha;
+        let rawJsonStr = '';
+
+        if (data.content) {
+          rawJsonStr = base64ToUtf8(data.content);
+        } else {
+          // 檔案大於 1MB 時改由 Git Blobs API 讀取
+          const blobRes = await fetch(`https://api.github.com/repos/${config.owner}/${config.repo}/git/blobs/${data.sha}`, {
+            headers: { 'Authorization': `Bearer ${config.token}`, 'Accept': 'application/vnd.github+json' }
+          });
+          const blobData = await blobRes.json();
+          rawJsonStr = base64ToUtf8(blobData.content);
+        }
+
+        items = JSON.parse(rawJsonStr || '[]');
+        items.sort((a, b) => b.id - a.id);
+        renderList();
+        updateStorageInfo();
+        setSyncStatus(`☁️ 已同步 (${new Date().toLocaleTimeString().slice(0,5)})`);
+        if (showToast) alert('已從雲端載入最新題庫！');
+        return true;
+      } catch (e) {
+        if (isInitialConnect) alert('網路連線異常，請稍後再試。');
+        setSyncStatus('❌ 同步失敗，請檢查網路', true);
+        return false;
+      }
     }
 
-    // 從 IndexedDB 讀取所有題目（並自動轉移舊版 localStorage 資料）
-    async function loadAllItems() {
-      return new Promise((resolve) => {
-        const tx = db.transaction(STORE_NAME, 'readonly');
-        const store = tx.objectStore(STORE_NAME);
-        const req = store.getAll();
-        req.onsuccess = async () => {
-          let data = req.result || [];
-          // 檢查是否有舊版 localStorage 資料需要轉移
-          const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
-          if (legacyRaw) {
-            try {
-              const legacyItems = JSON.parse(legacyRaw);
-              if (Array.isArray(legacyItems) && legacyItems.length > 0) {
-                for (const item of legacyItems) {
-                  if (item.category === '其他') item.category = '天氣學';
-                  await putItemToDB(item);
-                }
-                localStorage.removeItem(LEGACY_STORAGE_KEY);
-                return resolve(await loadAllItems());
-              }
-            } catch (e) {}
-          }
-          // 若完全無資料，放入一題預設範例
-          if (data.length === 0) {
-            const sample = {
-              id: Date.now(),
-              category: '天氣學',
-              year: '113普考範例',
-              question: '試述氣流的輻合輻散與密度之平流如何影響中緯度低氣壓之形成與發展？',
-              answer: '【核心公式】地面氣壓傾向方程。\n1. 動力項（高空輻散）：高空槽前 PVA 隨高度增加 → 順風非地轉輻散 → 動力抽吸 → 整層空氣柱質量淨流出 → 地面減壓。\n2. 熱力項（密度平流）：依理想氣體定律，暖空氣密度小。低壓前方暖平流使空氣柱變輕、厚度增加，引導低壓向東發展。',
-              image: ''
-            };
-            await putItemToDB(sample);
-            data = [sample];
-          }
-          // 依新增時間新到舊排序
-          data.sort((a, b) => b.id - a.id);
-          items = data;
-          resolve(items);
-        };
-      });
+    // 將最新題庫寫回私人倉庫
+    async function pushToCloud() {
+      setSyncStatus('⬆️ 正在上傳同步至雲端...');
+      const url = `https://api.github.com/repos/${config.owner}/${config.repo}/contents/${DATA_FILE}`;
+      const body = {
+        message: `Update exam notes (${new Date().toLocaleString()})`,
+        content: utf8ToBase64(JSON.stringify(items))
+      };
+      if (currentFileSha) body.sha = currentFileSha;
+
+      try {
+        const res = await fetch(url, {
+          method: 'PUT',
+          headers: {
+            'Authorization': `Bearer ${config.token}`,
+            'Accept': 'application/vnd.github+json',
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(body)
+        });
+
+        if (res.status === 409) {
+          alert('偵測到其他裝置剛剛更新過題庫！請先按右上角「🔄 重新同步」取得最新資料後再儲存。');
+          setSyncStatus('⚠️ 版本衝突，請先重新同步', true);
+          return false;
+        }
+        if (!res.ok) {
+          alert(`雲端儲存失敗 (代碼 ${res.status})，請檢查 Token 權限是否包含 Read and write。`);
+          setSyncStatus('❌ 雲端儲存失敗', true);
+          return false;
+        }
+
+        const result = await res.json();
+        currentFileSha = result.content.sha;
+        updateStorageInfo();
+        setSyncStatus(`☁️ 已自動同步 (${new Date().toLocaleTimeString().slice(0,5)})`);
+        return true;
+      } catch (e) {
+        alert('上傳失敗，請確認網路連線。');
+        setSyncStatus('❌ 上傳失敗', true);
+        return false;
+      }
     }
 
-    function putItemToDB(item) {
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction(STORE_NAME, 'readwrite');
-        const store = tx.objectStore(STORE_NAME);
-        const req = store.put(item);
-        req.onsuccess = () => resolve();
-        req.onerror = (e) => reject(e);
-      });
-    }
-
-    function deleteItemFromDB(id) {
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction(STORE_NAME, 'readwrite');
-        const store = tx.objectStore(STORE_NAME);
-        const req = store.delete(id);
-        req.onsuccess = () => resolve();
-        req.onerror = (e) => reject(e);
-      });
-    }
-
-    async function updateStorageInfo() {
+    function updateStorageInfo() {
       const totalBytes = new Blob([JSON.stringify(items)]).size;
       const usedMB = (totalBytes / (1024 * 1024)).toFixed(2);
-      let quotaText = '大容量本機儲存 (IndexedDB)';
-      if (navigator.storage && navigator.storage.estimate) {
-        try {
-          const est = await navigator.storage.estimate();
-          const availMB = Math.round((est.quota || 0) / (1024 * 1024));
-          if (availMB > 0) quotaText = `可用上限約 ${availMB.toLocaleString()} MB`;
-        } catch (e) {}
-      }
-      document.getElementById('storageInfo').innerText = `共 ${items.length} 題｜已使用 ${usedMB} MB（${quotaText}）`;
+      document.getElementById('storageInfo').innerText = `共 ${items.length} 題｜雲端檔案大小 ${usedMB} MB`;
     }
 
     function handleImageUpload(event) {
@@ -239,8 +333,7 @@
         const img = new Image();
         img.onload = function() {
           const canvas = document.createElement('canvas');
-          // 升級大容量後，解析度提高到 1200px，手寫筆記與斜溫圖字跡更清晰
-          const MAX_WIDTH = 1200;
+          const MAX_WIDTH = 1100;
           let width = img.width;
           let height = img.height;
           if (width > MAX_WIDTH) {
@@ -251,7 +344,7 @@
           canvas.height = height;
           const ctx = canvas.getContext('2d');
           ctx.drawImage(img, 0, 0, width, height);
-          currentImageBase64 = canvas.toDataURL('image/jpeg', 0.8);
+          currentImageBase64 = canvas.toDataURL('image/jpeg', 0.78);
           document.getElementById('imagePreview').src = currentImageBase64;
           document.getElementById('imagePreviewWrap').classList.remove('hidden');
         };
@@ -293,20 +386,30 @@
 
       if (!question) return alert('請輸入考題題目！');
 
-      const record = {
-        id: id ? Number(id) : Date.now(),
-        category,
-        year,
-        question,
-        answer,
-        image: currentImageBase64
-      };
+      const btn = document.getElementById('saveBtn');
+      btn.disabled = true;
+      btn.innerText = '同步上傳中...';
 
-      await putItemToDB(record);
-      await loadAllItems();
-      updateStorageInfo();
-      resetForm();
-      renderList();
+      const backup = [...items];
+      const record = { id: id ? Number(id) : Date.now(), category, year, question, answer, image: currentImageBase64 };
+
+      if (id) {
+        const idx = items.findIndex(x => x.id == id);
+        if (idx > -1) items[idx] = record;
+      } else {
+        items.unshift(record);
+      }
+
+      const ok = await pushToCloud();
+      btn.disabled = false;
+      btn.innerText = '儲存並同步至雲端';
+
+      if (ok) {
+        resetForm();
+        renderList();
+      } else {
+        items = backup;
+      }
     }
 
     function editItem(id) {
@@ -330,16 +433,16 @@
     }
 
     async function deleteItem(id) {
-      if (!confirm('確定要刪除這題嗎？')) return;
-      await deleteItemFromDB(id);
-      await loadAllItems();
-      updateStorageInfo();
-      renderList();
+      if (!confirm('確定要刪除這題並同步至雲端嗎？')) return;
+      const backup = [...items];
+      items = items.filter(x => x.id !== id);
+      const ok = await pushToCloud();
+      if (ok) renderList();
+      else items = backup;
     }
 
     function toggleAnswer(id) {
-      const el = document.getElementById(`ans-${id}`);
-      el.classList.toggle('hidden');
+      document.getElementById(`ans-${id}`).classList.toggle('hidden');
     }
 
     function openImageInNewTab(base64) {
@@ -407,7 +510,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `氣象普考全科題庫備份_${new Date().toISOString().slice(0,10)}.json`;
+      a.download = `氣象普考雲端備份_${new Date().toISOString().slice(0,10)}.json`;
       a.click();
     }
 
@@ -419,26 +522,31 @@
         try {
           const imported = JSON.parse(e.target.result);
           if (Array.isArray(imported)) {
+            if (!confirm(`確定要匯入 ${imported.length} 題並合併上傳至雲端嗎？`)) return;
+            const existingIds = new Set(items.map(x => x.id));
             for (const item of imported) {
               if (item.category === '其他') item.category = '天氣學';
-              await putItemToDB(item);
+              if (!existingIds.has(item.id)) items.push(item);
             }
-            await loadAllItems();
-            updateStorageInfo();
-            renderList();
-            alert('題庫與照片匯入成功！');
+            items.sort((a, b) => b.id - a.id);
+            if (await pushToCloud()) {
+              renderList();
+              alert('匯入並同步至雲端成功！');
+            }
           }
         } catch { alert('檔案格式錯誤！'); }
       };
       reader.readAsText(file);
     }
 
-    // 啟動初始化
+    // 啟動檢查是否已綁定金鑰
     (async function start() {
-      await initDB();
-      await loadAllItems();
-      updateStorageInfo();
-      renderList();
+      if (!config || !config.token) {
+        document.getElementById('authPanel').classList.remove('hidden');
+      } else {
+        document.getElementById('appPanel').classList.remove('hidden');
+        await syncFromCloud();
+      }
     })();
   </script>
 </body>
