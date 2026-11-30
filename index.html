@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>氣象普考申論複習題庫</title>
+  <title>氣象普考全科複習題庫</title>
   <style>
     :root {
       --primary: #2563eb;
@@ -17,7 +17,7 @@
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { background: var(--bg); color: var(--text); margin: 0; padding: 16px; line-height: 1.6; }
     .container { max-width: 800px; margin: 0 auto; }
-    header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+    header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
     h1 { font-size: 1.4rem; margin: 0; color: #0f172a; }
     .btn { background: var(--primary); color: #fff; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-size: 0.9rem; }
     .btn:hover { background: var(--primary-hover); }
@@ -28,7 +28,7 @@
     .controls { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
     input, select, textarea { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.95rem; }
     .search-box { flex: 2; min-width: 200px; }
-    .filter-box { flex: 1; min-width: 130px; }
+    .filter-box { flex: 1; min-width: 140px; }
     .form-panel { background: var(--card); padding: 18px; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 20px; display: none; }
     .form-panel.active { display: block; }
     .form-row { display: flex; gap: 10px; margin-bottom: 12px; }
@@ -37,6 +37,7 @@
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin-bottom: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.03); }
     .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 0.85rem; }
     .badge { background: #dbeafe; color: #1e40af; padding: 2px 8px; border-radius: 4px; font-weight: 600; }
+    .badge.common { background: #fef3c7; color: #92400e; }
     .year { color: var(--muted); font-weight: 600; margin-left: 6px; }
     .question { font-weight: 600; font-size: 1.05rem; margin-bottom: 12px; white-space: pre-wrap; }
     .answer-box { background: #f1f5f9; padding: 12px; border-radius: 6px; white-space: pre-wrap; font-size: 0.95rem; margin-top: 8px; border-left: 4px solid var(--primary); }
@@ -52,7 +53,7 @@
 <body>
   <div class="container">
     <header>
-      <h1>🌦️ 氣象普考申論複習庫</h1>
+      <h1>🌦️ 氣象普考全科複習庫</h1>
       <div style="display:flex; gap:8px;">
         <button class="btn" onclick="toggleForm()">＋ 新增考題</button>
         <button class="btn btn-outline" onclick="exportData()">匯出備份</button>
@@ -61,7 +62,7 @@
       </div>
     </header>
 
-    <div id="storageInfo" class="storage-info"></div>
+    <div id="storageInfo" class="storage-info">載入題庫中...</div>
 
     <!-- 新增 / 編輯表單 -->
     <div id="formPanel" class="form-panel">
@@ -74,7 +75,9 @@
             <option value="天氣學">天氣學</option>
             <option value="大氣科學">大氣科學</option>
             <option value="大氣測計學">大氣測計學</option>
-            <option value="其他">其他</option>
+            <option value="國文">國文</option>
+            <option value="英文">英文</option>
+            <option value="法學">法學</option>
           </select>
         </div>
         <div class="form-group">
@@ -87,11 +90,11 @@
         <textarea id="question" rows="3" placeholder="輸入完整考題內容..."></textarea>
       </div>
       <div class="form-group">
-        <label>擬答 / 因果鏈文字（選填，可只放照片）</label>
-        <textarea id="answer" rows="4" placeholder="輸入關鍵字或補充說明..."></textarea>
+        <label>擬答 / 因果鏈 / 筆記文字（選填，可只放照片）</label>
+        <textarea id="answer" rows="4" placeholder="輸入關鍵字、法條重點或補充說明..."></textarea>
       </div>
       <div class="form-group">
-        <label>📷 附加答案 / 筆記照片（手機可直接拍照或選相簿）</label>
+        <label>📷 附加答案 / 筆記照片（大容量模式，可直接拍照或選相簿）</label>
         <input type="file" id="imageInput" accept="image/*" onchange="handleImageUpload(event)" />
         <div id="imagePreviewWrap" class="preview-wrap hidden">
           <img id="imagePreview" src="" alt="預覽圖" />
@@ -110,11 +113,13 @@
     <div class="controls">
       <input type="text" id="searchInput" class="search-box" placeholder="🔍 搜尋題目、答案關鍵字或年度..." oninput="renderList()" />
       <select id="filterCategory" class="filter-box" onchange="renderList()">
-        <option value="ALL">全部科目</option>
+        <option value="ALL">全部科目 (6科)</option>
         <option value="天氣學">天氣學</option>
         <option value="大氣科學">大氣科學</option>
         <option value="大氣測計學">大氣測計學</option>
-        <option value="其他">其他</option>
+        <option value="國文">國文</option>
+        <option value="英文">英文</option>
+        <option value="法學">法學</option>
       </select>
     </div>
 
@@ -123,34 +128,107 @@
   </div>
 
   <script>
-    const STORAGE_KEY = 'meteo_exam_notes_v1';
+    const DB_NAME = 'MeteoExamDB';
+    const STORE_NAME = 'questions';
+    const LEGACY_STORAGE_KEY = 'meteo_exam_notes_v1';
+    let db = null;
+    let items = [];
     let currentImageBase64 = '';
-    let items = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [
-      {
-        id: Date.now(),
-        category: '天氣學',
-        year: '113普考範例',
-        question: '試述氣流的輻合輻散與密度之平流如何影響中緯度低氣壓之形成與發展？',
-        answer: '【核心公式】地面氣壓傾向方程。\n1. 動力項（高空輻散）：高空槽前 PVA 隨高度增加 → 順風非地轉輻散 → 動力抽吸 → 整層空氣柱質量淨流出 → 地面減壓。\n2. 熱力項（密度平流）：依理想氣體定律，暖空氣密度小。低壓前方暖平流使空氣柱變輕、厚度增加，引導低壓向東發展。',
-        image: ''
-      }
-    ];
 
-    function updateStorageInfo() {
-      const usedBytes = new Blob([localStorage.getItem(STORAGE_KEY) || '']).size;
-      const usedMB = (usedBytes / (1024 * 1024)).toFixed(2);
-      document.getElementById('storageInfo').innerText = `目前題庫共 ${items.length} 題｜已使用容量約 ${usedMB} MB / 5.00 MB`;
+    // 初始化 IndexedDB 大容量資料庫
+    function initDB() {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open(DB_NAME, 1);
+        request.onupgradeneeded = (e) => {
+          const database = e.target.result;
+          if (!database.objectStoreNames.contains(STORE_NAME)) {
+            database.createObjectStore(STORE_NAME, { keyPath: 'id' });
+          }
+        };
+        request.onsuccess = (e) => {
+          db = e.target.result;
+          resolve(db);
+        };
+        request.onerror = (e) => reject(e);
+      });
     }
 
-    function saveToStorage() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-        updateStorageInfo();
-        return true;
-      } catch (e) {
-        alert('瀏覽器儲存空間已滿！請先按「匯出備份」保存資料，並刪除部分舊照片後再試。');
-        return false;
+    // 從 IndexedDB 讀取所有題目（並自動轉移舊版 localStorage 資料）
+    async function loadAllItems() {
+      return new Promise((resolve) => {
+        const tx = db.transaction(STORE_NAME, 'readonly');
+        const store = tx.objectStore(STORE_NAME);
+        const req = store.getAll();
+        req.onsuccess = async () => {
+          let data = req.result || [];
+          // 檢查是否有舊版 localStorage 資料需要轉移
+          const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
+          if (legacyRaw) {
+            try {
+              const legacyItems = JSON.parse(legacyRaw);
+              if (Array.isArray(legacyItems) && legacyItems.length > 0) {
+                for (const item of legacyItems) {
+                  if (item.category === '其他') item.category = '天氣學';
+                  await putItemToDB(item);
+                }
+                localStorage.removeItem(LEGACY_STORAGE_KEY);
+                return resolve(await loadAllItems());
+              }
+            } catch (e) {}
+          }
+          // 若完全無資料，放入一題預設範例
+          if (data.length === 0) {
+            const sample = {
+              id: Date.now(),
+              category: '天氣學',
+              year: '113普考範例',
+              question: '試述氣流的輻合輻散與密度之平流如何影響中緯度低氣壓之形成與發展？',
+              answer: '【核心公式】地面氣壓傾向方程。\n1. 動力項（高空輻散）：高空槽前 PVA 隨高度增加 → 順風非地轉輻散 → 動力抽吸 → 整層空氣柱質量淨流出 → 地面減壓。\n2. 熱力項（密度平流）：依理想氣體定律，暖空氣密度小。低壓前方暖平流使空氣柱變輕、厚度增加，引導低壓向東發展。',
+              image: ''
+            };
+            await putItemToDB(sample);
+            data = [sample];
+          }
+          // 依新增時間新到舊排序
+          data.sort((a, b) => b.id - a.id);
+          items = data;
+          resolve(items);
+        };
+      });
+    }
+
+    function putItemToDB(item) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        const store = tx.objectStore(STORE_NAME);
+        const req = store.put(item);
+        req.onsuccess = () => resolve();
+        req.onerror = (e) => reject(e);
+      });
+    }
+
+    function deleteItemFromDB(id) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        const store = tx.objectStore(STORE_NAME);
+        const req = store.delete(id);
+        req.onsuccess = () => resolve();
+        req.onerror = (e) => reject(e);
+      });
+    }
+
+    async function updateStorageInfo() {
+      const totalBytes = new Blob([JSON.stringify(items)]).size;
+      const usedMB = (totalBytes / (1024 * 1024)).toFixed(2);
+      let quotaText = '大容量本機儲存 (IndexedDB)';
+      if (navigator.storage && navigator.storage.estimate) {
+        try {
+          const est = await navigator.storage.estimate();
+          const availMB = Math.round((est.quota || 0) / (1024 * 1024));
+          if (availMB > 0) quotaText = `可用上限約 ${availMB.toLocaleString()} MB`;
+        } catch (e) {}
       }
+      document.getElementById('storageInfo').innerText = `共 ${items.length} 題｜已使用 ${usedMB} MB（${quotaText}）`;
     }
 
     function handleImageUpload(event) {
@@ -161,7 +239,8 @@
         const img = new Image();
         img.onload = function() {
           const canvas = document.createElement('canvas');
-          const MAX_WIDTH = 900;
+          // 升級大容量後，解析度提高到 1200px，手寫筆記與斜溫圖字跡更清晰
+          const MAX_WIDTH = 1200;
           let width = img.width;
           let height = img.height;
           if (width > MAX_WIDTH) {
@@ -172,7 +251,7 @@
           canvas.height = height;
           const ctx = canvas.getContext('2d');
           ctx.drawImage(img, 0, 0, width, height);
-          currentImageBase64 = canvas.toDataURL('image/jpeg', 0.72);
+          currentImageBase64 = canvas.toDataURL('image/jpeg', 0.8);
           document.getElementById('imagePreview').src = currentImageBase64;
           document.getElementById('imagePreviewWrap').classList.remove('hidden');
         };
@@ -205,7 +284,7 @@
       toggleForm(false);
     }
 
-    function saveItem() {
+    async function saveItem() {
       const id = document.getElementById('editId').value;
       const category = document.getElementById('category').value;
       const year = document.getElementById('year').value.trim() || '未標註年度';
@@ -214,18 +293,18 @@
 
       if (!question) return alert('請輸入考題題目！');
 
-      const backupItems = JSON.parse(JSON.stringify(items));
-      if (id) {
-        const idx = items.findIndex(x => x.id == id);
-        if (idx > -1) items[idx] = { id: Number(id), category, year, question, answer, image: currentImageBase64 };
-      } else {
-        items.unshift({ id: Date.now(), category, year, question, answer, image: currentImageBase64 });
-      }
+      const record = {
+        id: id ? Number(id) : Date.now(),
+        category,
+        year,
+        question,
+        answer,
+        image: currentImageBase64
+      };
 
-      if (!saveToStorage()) {
-        items = backupItems;
-        return;
-      }
+      await putItemToDB(record);
+      await loadAllItems();
+      updateStorageInfo();
       resetForm();
       renderList();
     }
@@ -250,10 +329,11 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    function deleteItem(id) {
+    async function deleteItem(id) {
       if (!confirm('確定要刪除這題嗎？')) return;
-      items = items.filter(x => x.id !== id);
-      saveToStorage();
+      await deleteItemFromDB(id);
+      await loadAllItems();
+      updateStorageInfo();
       renderList();
     }
 
@@ -264,13 +344,19 @@
 
     function openImageInNewTab(base64) {
       const win = window.open();
-      win.document.write(`<img src="${base64}" style="max-width:100%; height:auto;" />`);
+      win.document.write(`
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <body style="margin:0; background:#000; display:flex; justify-content:center; align-items:center; min-height:100vh;">
+          <img src="${base64}" style="max-width:100%; height:auto;" />
+        </body>
+      `);
     }
 
     function renderList() {
       const keyword = document.getElementById('searchInput').value.toLowerCase();
       const filterCat = document.getElementById('filterCategory').value;
       const container = document.getElementById('listContainer');
+      const commonSubjects = ['國文', '英文', '法學'];
 
       const filtered = items.filter(item => {
         const matchCat = filterCat === 'ALL' || item.category === filterCat;
@@ -285,11 +371,13 @@
         return;
       }
 
-      container.innerHTML = filtered.map(item => `
+      container.innerHTML = filtered.map(item => {
+        const isCommon = commonSubjects.includes(item.category);
+        return `
         <div class="card">
           <div class="card-header">
             <div>
-              <span class="badge">${item.category}</span>
+              <span class="badge ${isCommon ? 'common' : ''}">${item.category}</span>
               <span class="year">${item.year}</span>
               ${item.image ? '<span style="margin-left:6px; font-size:0.8rem;">📷</span>' : ''}
             </div>
@@ -307,7 +395,7 @@
             <button class="btn btn-danger" onclick="deleteItem(${item.id})">刪除</button>
           </div>
         </div>
-      `).join('');
+      `}).join('');
     }
 
     function escapeHtml(str) {
@@ -319,7 +407,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `氣象普考題庫備份_${new Date().toISOString().slice(0,10)}.json`;
+      a.download = `氣象普考全科題庫備份_${new Date().toISOString().slice(0,10)}.json`;
       a.click();
     }
 
@@ -327,23 +415,31 @@
       const file = event.target.files[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = e => {
+      reader.onload = async (e) => {
         try {
           const imported = JSON.parse(e.target.result);
           if (Array.isArray(imported)) {
-            items = imported;
-            if (saveToStorage()) {
-              renderList();
-              alert('題庫與照片匯入成功！');
+            for (const item of imported) {
+              if (item.category === '其他') item.category = '天氣學';
+              await putItemToDB(item);
             }
+            await loadAllItems();
+            updateStorageInfo();
+            renderList();
+            alert('題庫與照片匯入成功！');
           }
         } catch { alert('檔案格式錯誤！'); }
       };
       reader.readAsText(file);
     }
 
-    updateStorageInfo();
-    renderList();
+    // 啟動初始化
+    (async function start() {
+      await initDB();
+      await loadAllItems();
+      updateStorageInfo();
+      renderList();
+    })();
   </script>
 </body>
 </html>
