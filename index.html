@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>氣象普考申論複習題庫</title>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); margin: 0; padding: 16px; line-height: 1.6; }
+    .container { max-width: 800px; margin: 0 auto; }
+    header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+    h1 { font-size: 1.4rem; margin: 0; color: #0f172a; }
+    .btn { background: var(--primary); color: #fff; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-size: 0.9rem; }
+    .btn:hover { background: var(--primary-hover); }
+    .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+    .btn-outline:hover { background: #f1f5f9; }
+    .btn-danger { background: #ef4444; }
+    .btn-danger:hover { background: #dc2626; }
+    .controls { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+    input, select, textarea { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.95rem; }
+    .search-box { flex: 2; min-width: 200px; }
+    .filter-box { flex: 1; min-width: 130px; }
+    .form-panel { background: var(--card); padding: 18px; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 20px; display: none; }
+    .form-panel.active { display: block; }
+    .form-row { display: flex; gap: 10px; margin-bottom: 12px; }
+    .form-group { margin-bottom: 12px; width: 100%; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; color: var(--muted); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin-bottom: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.03); }
+    .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 0.85rem; }
+    .badge { background: #dbeafe; color: #1e40af; padding: 2px 8px; border-radius: 4px; font-weight: 600; }
+    .year { color: var(--muted); font-weight: 600; margin-left: 6px; }
+    .question { font-weight: 600; font-size: 1.05rem; margin-bottom: 12px; white-space: pre-wrap; }
+    .answer-box { background: #f1f5f9; padding: 12px; border-radius: 6px; white-space: pre-wrap; font-size: 0.95rem; margin-top: 8px; border-left: 4px solid var(--primary); }
+    .hidden { display: none; }
+    .card-actions { display: flex; gap: 8px; margin-top: 12px; }
+    .empty { text-align: center; color: var(--muted); padding: 40px 0; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🌦️ 氣象普考申論複習庫</h1>
+      <div style="display:flex; gap:8px;">
+        <button class="btn" onclick="toggleForm()">＋ 新增考題</button>
+        <button class="btn btn-outline" onclick="exportData()">匯出備份</button>
+        <button class="btn btn-outline" onclick="document.getElementById('importFile').click()">匯入</button>
+        <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)" />
+      </div>
+    </header>
+
+    <!-- 新增 / 編輯表單 -->
+    <div id="formPanel" class="form-panel">
+      <h3 id="formTitle" style="margin-top:0;">新增考題</h3>
+      <input type="hidden" id="editId" />
+      <div class="form-row">
+        <div class="form-group">
+          <label>考科分類</label>
+          <select id="category">
+            <option value="天氣學">天氣學</option>
+            <option value="大氣科學">大氣科學</option>
+            <option value="大氣測計學">大氣測計學</option>
+            <option value="其他">其他</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>考題年度 / 來源</label>
+          <input type="text" id="year" placeholder="例如：113普考、112地特、W1練習" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label>考題題目</label>
+        <textarea id="question" rows="3" placeholder="輸入完整考題內容..."></textarea>
+      </div>
+      <div class="form-group">
+        <label>擬答 / 因果鏈 / 得分關鍵字</label>
+        <textarea id="answer" rows="6" placeholder="輸入標準答案、公式或因果推導鏈..."></textarea>
+      </div>
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button class="btn btn-outline" onclick="resetForm()">取消</button>
+        <button class="btn" onclick="saveItem()">儲存題目</button>
+      </div>
+    </div>
+
+    <!-- 搜尋與篩選列 -->
+    <div class="controls">
+      <input type="text" id="searchInput" class="search-box" placeholder="🔍 搜尋題目、答案關鍵字或年度..." oninput="renderList()" />
+      <select id="filterCategory" class="filter-box" onchange="renderList()">
+        <option value="ALL">全部科目</option>
+        <option value="天氣學">天氣學</option>
+        <option value="大氣科學">大氣科學</option>
+        <option value="大氣測計學">大氣測計學</option>
+        <option value="其他">其他</option>
+      </select>
+    </div>
+
+    <!-- 題目列表 -->
+    <div id="listContainer"></div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'meteo_exam_notes_v1';
+    let items = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [
+      {
+        id: Date.now(),
+        category: '天氣學',
+        year: '113普考範例',
+        question: '試述氣流的輻合輻散與密度之平流如何影響中緯度低氣壓之形成與發展？',
+        answer: '【核心公式】地面氣壓傾向方程。\n1. 動力項（高空輻散）：高空槽前 PVA 隨高度增加 → 順風非地轉輻散 → 動力抽吸 → 整層空氣柱質量淨流出 → 地面減壓。\n2. 熱力項（密度平流）：依理想氣體定律，暖空氣密度小。低壓前方暖平流使空氣柱變輕、厚度增加，引導低壓向東發展。'
+      }
+    ];
+
+    function saveToStorage() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    }
+
+    function toggleForm(show = true) {
+      const panel = document.getElementById('formPanel');
+      if (show) panel.classList.add('active');
+      else panel.classList.remove('active');
+    }
+
+    function resetForm() {
+      document.getElementById('editId').value = '';
+      document.getElementById('formTitle').innerText = '新增考題';
+      document.getElementById('category').value = '天氣學';
+      document.getElementById('year').value = '';
+      document.getElementById('question').value = '';
+      document.getElementById('answer').value = '';
+      toggleForm(false);
+    }
+
+    function saveItem() {
+      const id = document.getElementById('editId').value;
+      const category = document.getElementById('category').value;
+      const year = document.getElementById('year').value.trim() || '未標註年度';
+      const question = document.getElementById('question').value.trim();
+      const answer = document.getElementById('answer').value.trim();
+
+      if (!question) return alert('請輸入考題題目！');
+
+      if (id) {
+        const idx = items.findIndex(x => x.id == id);
+        if (idx > -1) items[idx] = { id: Number(id), category, year, question, answer };
+      } else {
+        items.unshift({ id: Date.now(), category, year, question, answer });
+      }
+      saveToStorage();
+      resetForm();
+      renderList();
+    }
+
+    function editItem(id) {
+      const item = items.find(x => x.id === id);
+      if (!item) return;
+      document.getElementById('editId').value = item.id;
+      document.getElementById('formTitle').innerText = '編輯考題';
+      document.getElementById('category').value = item.category;
+      document.getElementById('year').value = item.year;
+      document.getElementById('question').value = item.question;
+      document.getElementById('answer').value = item.answer;
+      toggleForm(true);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function deleteItem(id) {
+      if (!confirm('確定要刪除這題嗎？')) return;
+      items = items.filter(x => x.id !== id);
+      saveToStorage();
+      renderList();
+    }
+
+    function toggleAnswer(id) {
+      const el = document.getElementById(`ans-${id}`);
+      el.classList.toggle('hidden');
+    }
+
+    function renderList() {
+      const keyword = document.getElementById('searchInput').value.toLowerCase();
+      const filterCat = document.getElementById('filterCategory').value;
+      const container = document.getElementById('listContainer');
+
+      const filtered = items.filter(item => {
+        const matchCat = filterCat === 'ALL' || item.category === filterCat;
+        const matchKey = item.question.toLowerCase().includes(keyword) ||
+                         item.answer.toLowerCase().includes(keyword) ||
+                         item.year.toLowerCase().includes(keyword);
+        return matchCat && matchKey;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = '<div class="empty">找不到符合的考題，點上方「＋ 新增考題」開始建立吧！</div>';
+        return;
+      }
+
+      container.innerHTML = filtered.map(item => `
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="badge">${item.category}</span>
+              <span class="year">${item.year}</span>
+            </div>
+            <span style="color:#94a3b8; font-size:0.8rem;">#${String(item.id).slice(-4)}</span>
+          </div>
+          <div class="question">${escapeHtml(item.question)}</div>
+          <div id="ans-${item.id}" class="answer-box hidden">${escapeHtml(item.answer || '（尚未填寫答案）')}</div>
+          <div class="card-actions">
+            <button class="btn btn-outline" onclick="toggleAnswer(${item.id})">👁️ 顯示 / 隱藏答案</button>
+            <button class="btn btn-outline" onclick="editItem(${item.id})">✏️ 編輯</button>
+            <button class="btn btn-danger" onclick="deleteItem(${item.id})">刪除</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    function exportData() {
+      const blob = new Blob([JSON.stringify(items, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `氣象普考題庫備份_${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+    }
+
+    function importData(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const imported = JSON.parse(e.target.result);
+          if (Array.isArray(imported)) {
+            items = imported;
+            saveToStorage();
+            renderList();
+            alert('題庫匯入成功！');
+          }
+        } catch { alert('檔案格式錯誤！'); }
+      };
+      reader.readAsText(file);
+    }
+
+    renderList();
+  </script>
+</body>
+</html>
