@@ -40,9 +40,13 @@
     .year { color: var(--muted); font-weight: 600; margin-left: 6px; }
     .question { font-weight: 600; font-size: 1.05rem; margin-bottom: 12px; white-space: pre-wrap; }
     .answer-box { background: #f1f5f9; padding: 12px; border-radius: 6px; white-space: pre-wrap; font-size: 0.95rem; margin-top: 8px; border-left: 4px solid var(--primary); }
+    .ans-img { max-width: 100%; border-radius: 6px; margin-top: 10px; border: 1px solid var(--border); display: block; cursor: zoom-in; }
+    .preview-wrap { margin-top: 8px; position: relative; display: inline-block; }
+    .preview-wrap img { max-height: 160px; border-radius: 6px; border: 1px solid var(--border); }
     .hidden { display: none; }
-    .card-actions { display: flex; gap: 8px; margin-top: 12px; }
+    .card-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
     .empty { text-align: center; color: var(--muted); padding: 40px 0; }
+    .storage-info { font-size: 0.78rem; color: var(--muted); margin-bottom: 12px; text-align: right; }
   </style>
 </head>
 <body>
@@ -56,6 +60,8 @@
         <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)" />
       </div>
     </header>
+
+    <div id="storageInfo" class="storage-info"></div>
 
     <!-- 新增 / 編輯表單 -->
     <div id="formPanel" class="form-panel">
@@ -77,12 +83,22 @@
         </div>
       </div>
       <div class="form-group">
-        <label>考題題目</label>
+        <label>考題題目（建議輸入關鍵字方便日後搜尋）</label>
         <textarea id="question" rows="3" placeholder="輸入完整考題內容..."></textarea>
       </div>
       <div class="form-group">
-        <label>擬答 / 因果鏈 / 得分關鍵字</label>
-        <textarea id="answer" rows="6" placeholder="輸入標準答案、公式或因果推導鏈..."></textarea>
+        <label>擬答 / 因果鏈文字（選填，可只放照片）</label>
+        <textarea id="answer" rows="4" placeholder="輸入關鍵字或補充說明..."></textarea>
+      </div>
+      <div class="form-group">
+        <label>📷 附加答案 / 筆記照片（手機可直接拍照或選相簿）</label>
+        <input type="file" id="imageInput" accept="image/*" onchange="handleImageUpload(event)" />
+        <div id="imagePreviewWrap" class="preview-wrap hidden">
+          <img id="imagePreview" src="" alt="預覽圖" />
+          <div style="margin-top:4px;">
+            <button type="button" class="btn btn-danger" style="padding:4px 10px; font-size:0.8rem;" onclick="removeCurrentImage()">移除這張照片</button>
+          </div>
+        </div>
       </div>
       <div style="display:flex; gap:8px; justify-content:flex-end;">
         <button class="btn btn-outline" onclick="resetForm()">取消</button>
@@ -108,18 +124,68 @@
 
   <script>
     const STORAGE_KEY = 'meteo_exam_notes_v1';
+    let currentImageBase64 = '';
     let items = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [
       {
         id: Date.now(),
         category: '天氣學',
         year: '113普考範例',
         question: '試述氣流的輻合輻散與密度之平流如何影響中緯度低氣壓之形成與發展？',
-        answer: '【核心公式】地面氣壓傾向方程。\n1. 動力項（高空輻散）：高空槽前 PVA 隨高度增加 → 順風非地轉輻散 → 動力抽吸 → 整層空氣柱質量淨流出 → 地面減壓。\n2. 熱力項（密度平流）：依理想氣體定律，暖空氣密度小。低壓前方暖平流使空氣柱變輕、厚度增加，引導低壓向東發展。'
+        answer: '【核心公式】地面氣壓傾向方程。\n1. 動力項（高空輻散）：高空槽前 PVA 隨高度增加 → 順風非地轉輻散 → 動力抽吸 → 整層空氣柱質量淨流出 → 地面減壓。\n2. 熱力項（密度平流）：依理想氣體定律，暖空氣密度小。低壓前方暖平流使空氣柱變輕、厚度增加，引導低壓向東發展。',
+        image: ''
       }
     ];
 
+    function updateStorageInfo() {
+      const usedBytes = new Blob([localStorage.getItem(STORAGE_KEY) || '']).size;
+      const usedMB = (usedBytes / (1024 * 1024)).toFixed(2);
+      document.getElementById('storageInfo').innerText = `目前題庫共 ${items.length} 題｜已使用容量約 ${usedMB} MB / 5.00 MB`;
+    }
+
     function saveToStorage() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+        updateStorageInfo();
+        return true;
+      } catch (e) {
+        alert('瀏覽器儲存空間已滿！請先按「匯出備份」保存資料，並刪除部分舊照片後再試。');
+        return false;
+      }
+    }
+
+    function handleImageUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement('canvas');
+          const MAX_WIDTH = 900;
+          let width = img.width;
+          let height = img.height;
+          if (width > MAX_WIDTH) {
+            height = Math.round((height * MAX_WIDTH) / width);
+            width = MAX_WIDTH;
+          }
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          currentImageBase64 = canvas.toDataURL('image/jpeg', 0.72);
+          document.getElementById('imagePreview').src = currentImageBase64;
+          document.getElementById('imagePreviewWrap').classList.remove('hidden');
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function removeCurrentImage() {
+      currentImageBase64 = '';
+      document.getElementById('imageInput').value = '';
+      document.getElementById('imagePreview').src = '';
+      document.getElementById('imagePreviewWrap').classList.add('hidden');
     }
 
     function toggleForm(show = true) {
@@ -135,6 +201,7 @@
       document.getElementById('year').value = '';
       document.getElementById('question').value = '';
       document.getElementById('answer').value = '';
+      removeCurrentImage();
       toggleForm(false);
     }
 
@@ -147,13 +214,18 @@
 
       if (!question) return alert('請輸入考題題目！');
 
+      const backupItems = JSON.parse(JSON.stringify(items));
       if (id) {
         const idx = items.findIndex(x => x.id == id);
-        if (idx > -1) items[idx] = { id: Number(id), category, year, question, answer };
+        if (idx > -1) items[idx] = { id: Number(id), category, year, question, answer, image: currentImageBase64 };
       } else {
-        items.unshift({ id: Date.now(), category, year, question, answer });
+        items.unshift({ id: Date.now(), category, year, question, answer, image: currentImageBase64 });
       }
-      saveToStorage();
+
+      if (!saveToStorage()) {
+        items = backupItems;
+        return;
+      }
       resetForm();
       renderList();
     }
@@ -167,6 +239,13 @@
       document.getElementById('year').value = item.year;
       document.getElementById('question').value = item.question;
       document.getElementById('answer').value = item.answer;
+      if (item.image) {
+        currentImageBase64 = item.image;
+        document.getElementById('imagePreview').src = item.image;
+        document.getElementById('imagePreviewWrap').classList.remove('hidden');
+      } else {
+        removeCurrentImage();
+      }
       toggleForm(true);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -183,6 +262,11 @@
       el.classList.toggle('hidden');
     }
 
+    function openImageInNewTab(base64) {
+      const win = window.open();
+      win.document.write(`<img src="${base64}" style="max-width:100%; height:auto;" />`);
+    }
+
     function renderList() {
       const keyword = document.getElementById('searchInput').value.toLowerCase();
       const filterCat = document.getElementById('filterCategory').value;
@@ -191,7 +275,7 @@
       const filtered = items.filter(item => {
         const matchCat = filterCat === 'ALL' || item.category === filterCat;
         const matchKey = item.question.toLowerCase().includes(keyword) ||
-                         item.answer.toLowerCase().includes(keyword) ||
+                         (item.answer || '').toLowerCase().includes(keyword) ||
                          item.year.toLowerCase().includes(keyword);
         return matchCat && matchKey;
       });
@@ -207,11 +291,16 @@
             <div>
               <span class="badge">${item.category}</span>
               <span class="year">${item.year}</span>
+              ${item.image ? '<span style="margin-left:6px; font-size:0.8rem;">📷</span>' : ''}
             </div>
             <span style="color:#94a3b8; font-size:0.8rem;">#${String(item.id).slice(-4)}</span>
           </div>
           <div class="question">${escapeHtml(item.question)}</div>
-          <div id="ans-${item.id}" class="answer-box hidden">${escapeHtml(item.answer || '（尚未填寫答案）')}</div>
+          <div id="ans-${item.id}" class="answer-box hidden">
+            ${item.answer ? `<div>${escapeHtml(item.answer)}</div>` : ''}
+            ${item.image ? `<img class="ans-img" src="${item.image}" alt="答案照片" onclick="openImageInNewTab(this.src)" title="點擊放大檢視" />` : ''}
+            ${(!item.answer && !item.image) ? '（尚未填寫答案或上傳照片）' : ''}
+          </div>
           <div class="card-actions">
             <button class="btn btn-outline" onclick="toggleAnswer(${item.id})">👁️ 顯示 / 隱藏答案</button>
             <button class="btn btn-outline" onclick="editItem(${item.id})">✏️ 編輯</button>
@@ -243,15 +332,17 @@
           const imported = JSON.parse(e.target.result);
           if (Array.isArray(imported)) {
             items = imported;
-            saveToStorage();
-            renderList();
-            alert('題庫匯入成功！');
+            if (saveToStorage()) {
+              renderList();
+              alert('題庫與照片匯入成功！');
+            }
           }
         } catch { alert('檔案格式錯誤！'); }
       };
       reader.readAsText(file);
     }
 
+    updateStorageInfo();
     renderList();
   </script>
 </body>
