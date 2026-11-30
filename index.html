@@ -65,7 +65,7 @@
       </div>
       <div class="form-group">
         <label>私人資料倉庫名稱 (Repository)</label>
-        <input type="text" id="cfgRepo" value="meteo-data" placeholder="預設為 meteo-data" />
+        <input type="text" id="cfgRepo" value="review-data" placeholder="預設為 review-data" />
       </div>
       <div class="form-group">
         <label>專屬鑰匙 (Fine-grained Token)</label>
@@ -191,7 +191,7 @@
 
     async function connectGitHub() {
       const owner = document.getElementById('cfgOwner').value.trim();
-      const repo = document.getElementById('cfgRepo').value.trim() || 'meteo-data';
+      const repo = document.getElementById('cfgRepo').value.trim() || 'review-data';
       const token = document.getElementById('cfgToken').value.trim();
       if (!owner || !token) return alert('請填寫 GitHub 帳號與專屬鑰匙！');
 
