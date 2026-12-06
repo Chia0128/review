@@ -55,10 +55,11 @@
     .status-bar { font-size: 0.8rem; color: var(--muted); margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
     .sync-tag { color: #059669; font-weight: 600; }
 
-    /* 答案顏色與階層工具列樣式 */
+    /* 答案顏色、底線、複製格式與階層工具列樣式 */
     .editor-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; background: #f8fafc; border: 1px solid var(--border); border-bottom: none; border-radius: 6px 6px 0 0; padding: 6px 8px; }
     .tool-btn { background: #fff; border: 1px solid var(--border); border-radius: 4px; padding: 4px 8px; font-size: 0.82rem; cursor: pointer; color: var(--text); font-weight: 600; line-height: 1.2; }
     .tool-btn:hover { background: #e2e8f0; }
+    .tool-btn.active { background: #dbeafe; border-color: var(--primary); color: var(--primary); }
     .color-dot { width: 20px; height: 20px; border-radius: 50%; border: 1px solid rgba(0,0,0,0.2); cursor: pointer; padding: 0; }
     .tool-divider { width: 1px; height: 18px; background: var(--border); margin: 0 2px; }
     .rich-editor { width: 100%; min-height: 120px; max-height: 360px; overflow-y: auto; padding: 10px; border: 1px solid var(--border); border-radius: 0 0 6px 6px; font-size: 0.95rem; background: #fff; outline: none; white-space: pre-wrap; word-break: break-word; }
@@ -132,7 +133,7 @@
           <textarea id="question" rows="3" placeholder="輸入完整考題內容..."></textarea>
         </div>
         <div class="form-group">
-          <label>擬答 / 因果鏈 / 筆記文字（選填，可調整文字顏色與階層）</label>
+          <label>擬答 / 因果鏈 / 筆記文字（選填，可調整文字顏色、底線、格式與階層）</label>
           <div class="editor-toolbar">
             <button type="button" class="color-dot" style="background:#1e293b;" title="預設黑" onmousedown="event.preventDefault(); execFormat('foreColor', '#1e293b')"></button>
             <button type="button" class="color-dot" style="background:#dc2626;" title="重點紅" onmousedown="event.preventDefault(); execFormat('foreColor', '#dc2626')"></button>
@@ -141,6 +142,9 @@
             <button type="button" class="color-dot" style="background:#d97706;" title="警示橘" onmousedown="event.preventDefault(); execFormat('foreColor', '#d97706')"></button>
             <div class="tool-divider"></div>
             <button type="button" class="tool-btn" title="粗體" onmousedown="event.preventDefault(); execFormat('bold')">B</button>
+            <button type="button" class="tool-btn" style="text-decoration:underline;" title="底線" onmousedown="event.preventDefault(); execFormat('underline')">U</button>
+            <button type="button" class="tool-btn" id="formatPainterBtn" title="先選取已設定好顏色/粗體/底線的文字，點擊此鈕複製格式，再去選取目標文字即可套用" onmousedown="event.preventDefault(); copyTextFormat()">🖌️ 複製格式</button>
+            <div class="tool-divider"></div>
             <button type="button" class="tool-btn" title="編號階層" onmousedown="event.preventDefault(); execFormat('insertOrderedList')">1. 編號</button>
             <button type="button" class="tool-btn" title="項目符號" onmousedown="event.preventDefault(); execFormat('insertUnorderedList')">• 項目</button>
             <button type="button" class="tool-btn" title="增加縮排（下一層）" onmousedown="event.preventDefault(); execFormat('indent')">⇥ 縮排</button>
@@ -190,15 +194,65 @@
     let items = [];
     let currentFileSha = null;
     let currentImageBase64 = '';
+    let copiedFormat = null;
 
-    // 執行富文本格式指令（顏色、階層清單、縮排）
+    // 執行富文本格式指令（顏色、粗體、底線、階層清單、縮排）
     function execFormat(cmd, value = null) {
       const editor = document.getElementById('answerEditor');
       editor.focus();
       document.execCommand(cmd, false, value);
     }
 
-    // 貼上純文字時去除外部網頁雜亂格式，保留乾淨階層
+    function resetFormatPainter() {
+      copiedFormat = null;
+      const btn = document.getElementById('formatPainterBtn');
+      if (btn) {
+        btn.classList.remove('active');
+        btn.innerText = '🖌️ 複製格式';
+      }
+    }
+
+    function copyTextFormat() {
+      if (copiedFormat) {
+        resetFormatPainter();
+        return;
+      }
+      const sel = window.getSelection();
+      if (!sel.rangeCount || sel.isCollapsed) {
+        alert('請先反白選取一段「已經設好顏色、粗體或底線」的文字，再按複製格式！');
+        return;
+      }
+      let node = sel.anchorNode;
+      if (node.nodeType === 3) node = node.parentElement;
+      const computed = window.getComputedStyle(node);
+      copiedFormat = {
+        color: computed.color,
+        bold: parseInt(computed.fontWeight, 10) >= 600 || computed.fontWeight === 'bold',
+        underline: (computed.textDecorationLine || computed.textDecoration || '').includes('underline')
+      };
+      const btn = document.getElementById('formatPainterBtn');
+      btn.classList.add('active');
+      btn.innerText = '🖌️ 請反白目標文字...';
+    }
+
+    function applyCopiedFormat() {
+      if (!copiedFormat) return;
+      const sel = window.getSelection();
+      if (!sel.rangeCount || sel.isCollapsed) return;
+      const editor = document.getElementById('answerEditor');
+      if (!editor.contains(sel.anchorNode)) return;
+
+      document.execCommand('foreColor', false, copiedFormat.color);
+      if (document.queryCommandState('bold') !== copiedFormat.bold) {
+        document.execCommand('bold', false, null);
+      }
+      if (document.queryCommandState('underline') !== copiedFormat.underline) {
+        document.execCommand('underline', false, null);
+      }
+      resetFormatPainter();
+    }
+
+    // 貼上純文字時去除外部網頁雜亂格式，並綁定複製格式套用事件
     document.addEventListener('DOMContentLoaded', () => {
       const editor = document.getElementById('answerEditor');
       if (editor) {
@@ -207,6 +261,8 @@
           const text = (e.clipboardData || window.clipboardData).getData('text/plain');
           document.execCommand('insertText', false, text);
         });
+        editor.addEventListener('mouseup', applyCopiedFormat);
+        editor.addEventListener('touchend', () => setTimeout(applyCopiedFormat, 60));
       }
     });
 
@@ -442,6 +498,7 @@
       document.getElementById('year').value = '';
       document.getElementById('question').value = '';
       document.getElementById('answerEditor').innerHTML = '';
+      resetFormatPainter();
       removeCurrentImage();
       toggleForm(false);
     }
@@ -491,6 +548,7 @@
       document.getElementById('year').value = item.year;
       document.getElementById('question').value = item.question;
       document.getElementById('answerEditor').innerHTML = item.answer ? sanitizeRichHtml(item.answer) : '';
+      resetFormatPainter();
       if (item.image) {
         currentImageBase64 = item.image;
         document.getElementById('imagePreview').src = item.image;
