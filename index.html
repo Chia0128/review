@@ -60,6 +60,7 @@
     .tool-btn { background: #fff; border: 1px solid var(--border); border-radius: 4px; padding: 4px 8px; font-size: 0.82rem; cursor: pointer; color: var(--text); font-weight: 600; line-height: 1.2; }
     .tool-btn:hover { background: #e2e8f0; }
     .tool-btn.active { background: #dbeafe; border-color: var(--primary); color: var(--primary); }
+    .tool-btn.locked { background: #fef3c7; border-color: #d97706; color: #92400e; }
     .color-dot { width: 20px; height: 20px; border-radius: 50%; border: 1px solid rgba(0,0,0,0.2); cursor: pointer; padding: 0; }
     .tool-divider { width: 1px; height: 18px; background: var(--border); margin: 0 2px; }
     .rich-editor { width: 100%; min-height: 120px; max-height: 360px; overflow-y: auto; padding: 10px; border: 1px solid var(--border); border-radius: 0 0 6px 6px; font-size: 0.95rem; background: #fff; outline: none; white-space: pre-wrap; word-break: break-word; }
@@ -195,6 +196,8 @@
     let currentFileSha = null;
     let currentImageBase64 = '';
     let copiedFormat = null;
+    let formatPainterMode = null; // 'single'（單次）或 'locked'（連續鎖定）
+    let lastPainterClickTime = 0;
 
     // 執行富文本格式指令（顏色、粗體、底線、階層清單、縮排）
     function execFormat(cmd, value = null) {
@@ -205,18 +208,33 @@
 
     function resetFormatPainter() {
       copiedFormat = null;
+      formatPainterMode = null;
       const btn = document.getElementById('formatPainterBtn');
       if (btn) {
-        btn.classList.remove('active');
+        btn.classList.remove('active', 'locked');
         btn.innerText = '🖌️ 複製格式';
       }
     }
 
     function copyTextFormat() {
+      const now = Date.now();
+      const btn = document.getElementById('formatPainterBtn');
+
+      // 若在單次模式下 450 毫秒內連點第二下 → 升級為「連續鎖定模式」
+      if (copiedFormat && formatPainterMode === 'single' && (now - lastPainterClickTime) < 450) {
+        formatPainterMode = 'locked';
+        btn.classList.remove('active');
+        btn.classList.add('locked');
+        btn.innerText = '🔒 連續複製中 (點此結束)';
+        return;
+      }
+
+      // 若已開啟（且非雙擊）→ 點一下即關閉
       if (copiedFormat) {
         resetFormatPainter();
         return;
       }
+
       const sel = window.getSelection();
       if (!sel.rangeCount || sel.isCollapsed) {
         alert('請先反白選取一段「已經設好顏色、粗體或底線」的文字，再按複製格式！');
@@ -230,7 +248,8 @@
         bold: parseInt(computed.fontWeight, 10) >= 600 || computed.fontWeight === 'bold',
         underline: (computed.textDecorationLine || computed.textDecoration || '').includes('underline')
       };
-      const btn = document.getElementById('formatPainterBtn');
+      formatPainterMode = 'single';
+      lastPainterClickTime = now;
       btn.classList.add('active');
       btn.innerText = '🖌️ 請反白目標文字...';
     }
@@ -249,21 +268,16 @@
       if (document.queryCommandState('underline') !== copiedFormat.underline) {
         document.execCommand('underline', false, null);
       }
-      resetFormatPainter();
+
+      // 只有在「單次模式」才自動關閉；「連續鎖定模式」會持續保留
+      if (formatPainterMode !== 'locked') {
+        resetFormatPainter();
+      }
     }
 
-    // 貼上純文字時去除外部網頁雜亂格式，並綁定複製格式套用事件
-    document.addEventListener('DOMContentLoaded', () => {
-      const editor = document.getElementById('answerEditor');
-      if (editor) {
-        editor.addEventListener('paste', (e) => {
-          e.preventDefault();
-          const text = (e.clipboardData || window.clipboardData).getData('text/plain');
-          document.execCommand('insertText', false, text);
-        });
-        editor.addEventListener('mouseup', applyCopiedFormat);
-        editor.addEventListener('touchend', () => setTimeout(applyCopiedFormat, 60));
-      }
+    // 支援按 Esc 鍵快速結束連續複製格式
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && copiedFormat) resetFormatPainter();
     });
 
     // 過濾潛在危險標籤，僅保留安全顏色與階層排版
