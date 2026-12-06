@@ -42,7 +42,10 @@
     .badge.common { background: #fef3c7; color: #92400e; }
     .year { color: var(--muted); font-weight: 600; margin-left: 6px; }
     .question { font-weight: 600; font-size: 1.05rem; margin-bottom: 12px; white-space: pre-wrap; }
-    .answer-box { background: #f1f5f9; padding: 12px; border-radius: 6px; white-space: pre-wrap; font-size: 0.95rem; margin-top: 8px; border-left: 4px solid var(--primary); }
+    .answer-box { background: #f1f5f9; padding: 12px; border-radius: 6px; font-size: 0.95rem; margin-top: 8px; border-left: 4px solid var(--primary); }
+    .ans-rich-content { white-space: pre-wrap; word-break: break-word; }
+    .ans-rich-content ul, .ans-rich-content ol, .rich-editor ul, .rich-editor ol { margin: 4px 0; padding-left: 22px; }
+    .ans-rich-content blockquote, .rich-editor blockquote { margin: 4px 0 4px 18px; padding-left: 10px; border-left: 2px solid #cbd5e1; }
     .ans-img { max-width: 100%; border-radius: 6px; margin-top: 10px; border: 1px solid var(--border); display: block; cursor: zoom-in; }
     .preview-wrap { margin-top: 8px; position: relative; display: inline-block; }
     .preview-wrap img { max-height: 160px; border-radius: 6px; border: 1px solid var(--border); }
@@ -51,6 +54,16 @@
     .empty { text-align: center; color: var(--muted); padding: 40px 0; }
     .status-bar { font-size: 0.8rem; color: var(--muted); margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
     .sync-tag { color: #059669; font-weight: 600; }
+
+    /* 答案顏色與階層工具列樣式 */
+    .editor-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; background: #f8fafc; border: 1px solid var(--border); border-bottom: none; border-radius: 6px 6px 0 0; padding: 6px 8px; }
+    .tool-btn { background: #fff; border: 1px solid var(--border); border-radius: 4px; padding: 4px 8px; font-size: 0.82rem; cursor: pointer; color: var(--text); font-weight: 600; line-height: 1.2; }
+    .tool-btn:hover { background: #e2e8f0; }
+    .color-dot { width: 20px; height: 20px; border-radius: 50%; border: 1px solid rgba(0,0,0,0.2); cursor: pointer; padding: 0; }
+    .tool-divider { width: 1px; height: 18px; background: var(--border); margin: 0 2px; }
+    .rich-editor { width: 100%; min-height: 120px; max-height: 360px; overflow-y: auto; padding: 10px; border: 1px solid var(--border); border-radius: 0 0 6px 6px; font-size: 0.95rem; background: #fff; outline: none; white-space: pre-wrap; word-break: break-word; }
+    .rich-editor:focus { border-color: var(--primary); }
+    .rich-editor:empty:before { content: attr(data-placeholder); color: #94a3b8; pointer-events: none; }
   </style>
 </head>
 <body>
@@ -119,8 +132,21 @@
           <textarea id="question" rows="3" placeholder="輸入完整考題內容..."></textarea>
         </div>
         <div class="form-group">
-          <label>擬答 / 因果鏈 / 筆記文字（選填，可只放照片）</label>
-          <textarea id="answer" rows="4" placeholder="輸入關鍵字、法條重點或補充說明..."></textarea>
+          <label>擬答 / 因果鏈 / 筆記文字（選填，可調整文字顏色與階層）</label>
+          <div class="editor-toolbar">
+            <button type="button" class="color-dot" style="background:#1e293b;" title="預設黑" onmousedown="event.preventDefault(); execFormat('foreColor', '#1e293b')"></button>
+            <button type="button" class="color-dot" style="background:#dc2626;" title="重點紅" onmousedown="event.preventDefault(); execFormat('foreColor', '#dc2626')"></button>
+            <button type="button" class="color-dot" style="background:#2563eb;" title="推導藍" onmousedown="event.preventDefault(); execFormat('foreColor', '#2563eb')"></button>
+            <button type="button" class="color-dot" style="background:#059669;" title="補充綠" onmousedown="event.preventDefault(); execFormat('foreColor', '#059669')"></button>
+            <button type="button" class="color-dot" style="background:#d97706;" title="警示橘" onmousedown="event.preventDefault(); execFormat('foreColor', '#d97706')"></button>
+            <div class="tool-divider"></div>
+            <button type="button" class="tool-btn" title="粗體" onmousedown="event.preventDefault(); execFormat('bold')">B</button>
+            <button type="button" class="tool-btn" title="編號階層" onmousedown="event.preventDefault(); execFormat('insertOrderedList')">1. 編號</button>
+            <button type="button" class="tool-btn" title="項目符號" onmousedown="event.preventDefault(); execFormat('insertUnorderedList')">• 項目</button>
+            <button type="button" class="tool-btn" title="增加縮排（下一層）" onmousedown="event.preventDefault(); execFormat('indent')">⇥ 縮排</button>
+            <button type="button" class="tool-btn" title="減少縮排（上一層）" onmousedown="event.preventDefault(); execFormat('outdent')">⇤ 凸排</button>
+          </div>
+          <div id="answerEditor" class="rich-editor" contenteditable="true" data-placeholder="輸入關鍵字、法條重點或因果推導階層..."></div>
         </div>
         <div class="form-group">
           <label>📷 附加答案 / 筆記照片（自動壓縮並同步至私人雲端）</label>
@@ -164,6 +190,51 @@
     let items = [];
     let currentFileSha = null;
     let currentImageBase64 = '';
+
+    // 執行富文本格式指令（顏色、階層清單、縮排）
+    function execFormat(cmd, value = null) {
+      const editor = document.getElementById('answerEditor');
+      editor.focus();
+      document.execCommand(cmd, false, value);
+    }
+
+    // 貼上純文字時去除外部網頁雜亂格式，保留乾淨階層
+    document.addEventListener('DOMContentLoaded', () => {
+      const editor = document.getElementById('answerEditor');
+      if (editor) {
+        editor.addEventListener('paste', (e) => {
+          e.preventDefault();
+          const text = (e.clipboardData || window.clipboardData).getData('text/plain');
+          document.execCommand('insertText', false, text);
+        });
+      }
+    });
+
+    // 過濾潛在危險標籤，僅保留安全顏色與階層排版
+    function sanitizeRichHtml(html) {
+      if (!html) return '';
+      if (!/<[a-z][\s\S]*>/i.test(html)) {
+        return escapeHtml(html);
+      }
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      doc.querySelectorAll('script, style, iframe, object, embed, link, meta').forEach(el => el.remove());
+      doc.querySelectorAll('*').forEach(el => {
+        for (const attr of [...el.attributes]) {
+          if (attr.name.startsWith('on') || (attr.name === 'href' && attr.value.toLowerCase().startsWith('javascript:'))) {
+            el.removeAttribute(attr.name);
+          }
+        }
+      });
+      return doc.body.innerHTML;
+    }
+
+    // 萃取純文字供搜尋比對使用
+    function stripHtmlToText(html) {
+      if (!html) return '';
+      const div = document.createElement('div');
+      div.innerHTML = html;
+      return (div.textContent || div.innerText || '').trim();
+    }
 
     // 支援中文與大檔案的安全 Base64 編碼/解碼
     function utf8ToBase64(str) {
@@ -230,7 +301,6 @@
         });
 
         if (res.status === 404) {
-          // 第一次使用，私人倉庫尚未建立 data.json
           currentFileSha = null;
           items = [];
           renderList();
@@ -253,7 +323,6 @@
         if (data.content) {
           rawJsonStr = base64ToUtf8(data.content);
         } else {
-          // 檔案大於 1MB 時改由 Git Blobs API 讀取
           const blobRes = await fetch(`https://api.github.com/repos/${config.owner}/${config.repo}/git/blobs/${data.sha}`, {
             headers: { 'Authorization': `Bearer ${config.token}`, 'Accept': 'application/vnd.github+json' }
           });
@@ -372,7 +441,7 @@
       document.getElementById('category').value = '天氣學';
       document.getElementById('year').value = '';
       document.getElementById('question').value = '';
-      document.getElementById('answer').value = '';
+      document.getElementById('answerEditor').innerHTML = '';
       removeCurrentImage();
       toggleForm(false);
     }
@@ -382,7 +451,8 @@
       const category = document.getElementById('category').value;
       const year = document.getElementById('year').value.trim() || '未標註年度';
       const question = document.getElementById('question').value.trim();
-      const answer = document.getElementById('answer').value.trim();
+      const editorEl = document.getElementById('answerEditor');
+      const answer = stripHtmlToText(editorEl.innerHTML) ? sanitizeRichHtml(editorEl.innerHTML) : '';
 
       if (!question) return alert('請輸入考題題目！');
 
@@ -420,7 +490,7 @@
       document.getElementById('category').value = item.category;
       document.getElementById('year').value = item.year;
       document.getElementById('question').value = item.question;
-      document.getElementById('answer').value = item.answer;
+      document.getElementById('answerEditor').innerHTML = item.answer ? sanitizeRichHtml(item.answer) : '';
       if (item.image) {
         currentImageBase64 = item.image;
         document.getElementById('imagePreview').src = item.image;
@@ -463,8 +533,9 @@
 
       const filtered = items.filter(item => {
         const matchCat = filterCat === 'ALL' || item.category === filterCat;
+        const plainAns = stripHtmlToText(item.answer || '').toLowerCase();
         const matchKey = item.question.toLowerCase().includes(keyword) ||
-                         (item.answer || '').toLowerCase().includes(keyword) ||
+                         plainAns.includes(keyword) ||
                          item.year.toLowerCase().includes(keyword);
         return matchCat && matchKey;
       });
@@ -476,6 +547,7 @@
 
       container.innerHTML = filtered.map(item => {
         const isCommon = commonSubjects.includes(item.category);
+        const safeAnsHtml = item.answer ? sanitizeRichHtml(item.answer) : '';
         return `
         <div class="card">
           <div class="card-header">
@@ -488,9 +560,9 @@
           </div>
           <div class="question">${escapeHtml(item.question)}</div>
           <div id="ans-${item.id}" class="answer-box hidden">
-            ${item.answer ? `<div>${escapeHtml(item.answer)}</div>` : ''}
+            ${safeAnsHtml ? `<div class="ans-rich-content">${safeAnsHtml}</div>` : ''}
             ${item.image ? `<img class="ans-img" src="${item.image}" alt="答案照片" onclick="openImageInNewTab(this.src)" title="點擊放大檢視" />` : ''}
-            ${(!item.answer && !item.image) ? '（尚未填寫答案或上傳照片）' : ''}
+            ${(!safeAnsHtml && !item.image) ? '（尚未填寫答案或上傳照片）' : ''}
           </div>
           <div class="card-actions">
             <button class="btn btn-outline" onclick="toggleAnswer(${item.id})">👁️ 顯示 / 隱藏答案</button>
