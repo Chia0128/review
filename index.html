@@ -1075,6 +1075,14 @@
       await pushVocabToCloud();
     }
 
+    async function unmergeVocab(word) {
+      if (vocabMeta[word]) {
+        vocabMeta[word].mergeInto = '';
+      }
+      renderVocabList();
+      await pushVocabToCloud();
+    }
+
     async function deleteManualVocab(word) {
       if (!confirm(`確定要刪除手動補記的「${word}」嗎？`)) return;
       delete vocabMeta[word];
@@ -1148,7 +1156,11 @@
             </div>
             <span class="vocab-count"> ${e.totalCount} 題</span>
           </div>
-          ${e.mergedFrom.length ? `<div class="vocab-merged">🔗 已合併詞形：${escapeHtml(e.mergedFrom.join(', '))}</div>` : ''}
+          ${e.mergedFrom.length ? `<div class="vocab-merged">🔗 已合併詞形：${e.mergedFrom.map(m => {
+            const mEsc = escapeHtml(m);
+            const mJs = mEsc.replace(/'/g, "\\'");
+            return `<span style="display:inline-flex; align-items:center; gap:3px; background:#f1f5f9; padding:1px 6px; border-radius:4px; margin-right:4px;">${mEsc} <button type="button" onclick="unmergeVocab('${mJs}')" style="border:none; background:none; color:#ef4444; cursor:pointer; font-weight:700; padding:0 2px;" title="解除合併">✕</button></span>`;
+          }).join('')}</div>` : ''}
           ${safeMeaningHtml ? `<div id="v-note-${wEnc}" class="vocab-meaning hidden"><div class="ans-rich-content">${safeMeaningHtml}</div></div>` : ''}
           <div class="card-actions" style="margin-top:8px;">
             ${safeMeaningHtml ? `<button class="btn btn-outline btn-sm" onclick="toggleVocabNote('${wEnc}')">👁️ 顯示 / 隱藏筆記</button>` : ''}
