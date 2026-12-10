@@ -26,8 +26,11 @@
     .btn-outline:hover { background: #f1f5f9; }
     .btn-done { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
     .btn-done:hover { background: #d1fae5; }
+    .btn-star { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+    .btn-star:hover { background: #fef3c7; }
     .btn-danger { background: #ef4444; }
     .btn-danger:hover { background: #dc2626; }
+    .btn-sm { padding: 5px 10px; font-size: 0.8rem; }
     .controls { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
     input, select, textarea { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.95rem; }
     .search-box { flex: 2; min-width: 180px; }
@@ -44,6 +47,8 @@
     .badge { background: #dbeafe; color: #1e40af; padding: 2px 8px; border-radius: 4px; font-weight: 600; }
     .badge.common { background: #fef3c7; color: #92400e; }
     .badge.done-tag { background: #d1fae5; color: #065f46; margin-left: 6px; }
+    .badge.star-tag { background: #fef3c7; color: #b45309; margin-left: 6px; }
+    .badge.manual-tag { background: #ede9fe; color: #5b21b6; margin-left: 6px; }
     .year { color: var(--muted); font-weight: 600; margin-left: 6px; }
     .question { font-weight: 600; font-size: 1.05rem; margin-bottom: 12px; white-space: pre-wrap; }
     .answer-box { background: #f1f5f9; padding: 12px; border-radius: 6px; font-size: 0.95rem; margin-top: 8px; border-left: 4px solid var(--primary); }
@@ -58,6 +63,22 @@
     .empty { text-align: center; color: var(--muted); padding: 40px 0; }
     .status-bar { font-size: 0.8rem; color: var(--muted); margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
     .sync-tag { color: #059669; font-weight: 600; }
+
+    /* 主分頁切換列 */
+    .main-tabs { display: flex; gap: 8px; margin-bottom: 14px; border-bottom: 2px solid var(--border); padding-bottom: 8px; }
+    .main-tab-btn { background: transparent; border: none; padding: 8px 16px; border-radius: 6px; font-size: 0.95rem; font-weight: 700; color: var(--muted); cursor: pointer; }
+    .main-tab-btn.active { background: #dbeafe; color: #1d4ed8; }
+
+    /* 單字頻率本樣式 */
+    .vocab-card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; margin-bottom: 10px; }
+    .vocab-card.is-hidden-item { background: #f8fafc; border-style: dashed; opacity: 0.88; }
+    .vocab-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .vocab-word { font-size: 1.15rem; font-weight: 700; color: #0f172a; }
+    .vocab-count { background: #eff6ff; color: #1d4ed8; font-weight: 700; font-size: 0.85rem; padding: 3px 10px; border-radius: 999px; border: 1px solid #bfdbfe; }
+    .vocab-meaning { margin-top: 6px; font-size: 0.92rem; color: #334155; background: #f8fafc; padding: 6px 10px; border-radius: 6px; border-left: 3px solid var(--primary); white-space: pre-wrap; }
+    .vocab-merged { margin-top: 4px; font-size: 0.78rem; color: var(--muted); }
+    .vocab-edit-box { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); display: flex; flex-direction: column; gap: 8px; }
+    .vocab-edit-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
     /* 答案顏色、底線、複製格式與階層工具列樣式 */
     .editor-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; background: #f8fafc; border: 1px solid var(--border); border-bottom: none; border-radius: 6px 6px 0 0; padding: 6px 8px; }
@@ -98,7 +119,7 @@
       <header>
         <h1>🌦️ 氣象普考全科複習庫</h1>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button class="btn" onclick="toggleForm()">＋ 新增考題</button>
+          <button class="btn" id="headerAddBtn" onclick="toggleForm()">＋ 新增考題</button>
           <button class="btn btn-outline" onclick="syncFromCloud(true)">🔄 重新同步</button>
           <button class="btn btn-outline" onclick="exportData()">匯出</button>
           <button class="btn btn-outline" onclick="document.getElementById('importFile').click()">匯入</button>
@@ -112,101 +133,176 @@
         <span id="storageInfo">載入中...</span>
       </div>
 
-      <!-- 新增 / 編輯表單 -->
-      <div id="formPanel" class="panel form-panel">
-        <h3 id="formTitle" style="margin-top:0;">新增考題</h3>
-        <input type="hidden" id="editId" />
-        <div class="form-row">
-          <div class="form-group">
-            <label>考科分類</label>
-            <select id="category">
-              <option value="天氣學">天氣學</option>
-              <option value="大氣科學">大氣科學</option>
-              <option value="大氣測計學">大氣測計學</option>
-              <option value="國文">國文</option>
-              <option value="英文">英文</option>
-              <option value="法學">法學</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label>考題年度 / 來源</label>
-            <input type="text" id="year" placeholder="例如：113普考、112地特、W1練習" />
-          </div>
-        </div>
-        <div class="form-group">
-          <label>考題題目 </label>
-          <textarea id="question" rows="3" placeholder="輸入完整考題內容..."></textarea>
-        </div>
-        <div class="form-group">
-          <label>擬答 / 因果鏈 / 筆記文字</label>
-          <div class="editor-toolbar">
-            <button type="button" class="color-dot" style="background:#1e293b;" title="預設黑" onmousedown="event.preventDefault(); execFormat('foreColor', '#1e293b')"></button>
-            <button type="button" class="color-dot" style="background:#dc2626;" title="重點紅" onmousedown="event.preventDefault(); execFormat('foreColor', '#dc2626')"></button>
-            <button type="button" class="color-dot" style="background:#2563eb;" title="推導藍" onmousedown="event.preventDefault(); execFormat('foreColor', '#2563eb')"></button>
-            <button type="button" class="color-dot" style="background:#059669;" title="補充綠" onmousedown="event.preventDefault(); execFormat('foreColor', '#059669')"></button>
-            <button type="button" class="color-dot" style="background:#d97706;" title="警示橘" onmousedown="event.preventDefault(); execFormat('foreColor', '#d97706')"></button>
-            <div class="tool-divider"></div>
-            <button type="button" class="tool-btn" title="粗體" onmousedown="event.preventDefault(); execFormat('bold')">B</button>
-            <button type="button" class="tool-btn" style="text-decoration:underline;" title="底線" onmousedown="event.preventDefault(); execFormat('underline')">U</button>
-            <button type="button" class="tool-btn" id="formatPainterBtn" title="先選取已設定好顏色/粗體/底線的文字，點一下單次複製、連點兩下連續複製" onmousedown="event.preventDefault(); copyTextFormat()">🖌️ 複製格式</button>
-            <div class="tool-divider"></div>
-            <button type="button" class="tool-btn" title="編號階層" onmousedown="event.preventDefault(); execFormat('insertOrderedList')">1. 編號</button>
-            <button type="button" class="tool-btn" title="項目符號" onmousedown="event.preventDefault(); execFormat('insertUnorderedList')">• 項目</button>
-            <button type="button" class="tool-btn" title="增加縮排（下一層）" onmousedown="event.preventDefault(); execFormat('indent')">⇥ 縮排</button>
-            <button type="button" class="tool-btn" title="減少縮排（上一層）" onmousedown="event.preventDefault(); execFormat('outdent')">⇤ 凸排</button>
-          </div>
-          <div id="answerEditor" class="rich-editor" contenteditable="true" data-placeholder="輸入關鍵字、法條重點或因果推導階層..."></div>
-        </div>
-        <div class="form-group">
-          <label>📷 附加答案 / 筆記照片（自動壓縮並同步至私人雲端）</label>
-          <input type="file" id="imageInput" accept="image/*" onchange="handleImageUpload(event)" />
-          <div id="imagePreviewWrap" class="preview-wrap hidden">
-            <img id="imagePreview" src="" alt="預覽圖" />
-            <div style="margin-top:4px;">
-              <button type="button" class="btn btn-danger" style="padding:4px 10px; font-size:0.8rem;" onclick="removeCurrentImage()">移除這張照片</button>
+      <!-- 主分頁切換 -->
+      <div class="main-tabs">
+        <button class="main-tab-btn active" id="tabQuizBtn" onclick="switchMainTab('quiz')">📝 考古題庫</button>
+        <button class="main-tab-btn" id="tabVocabBtn" onclick="switchMainTab('vocab')">📖 單字頻率本</button>
+      </div>
+
+      <!-- ==================== 分頁 1：考古題庫 ==================== -->
+      <div id="quizSection">
+        <!-- 新增 / 編輯表單 -->
+        <div id="formPanel" class="panel form-panel">
+          <h3 id="formTitle" style="margin-top:0;">新增考題</h3>
+          <input type="hidden" id="editId" />
+          <div class="form-row">
+            <div class="form-group">
+              <label>考科分類</label>
+              <select id="category">
+                <option value="天氣學">天氣學</option>
+                <option value="大氣科學">大氣科學</option>
+                <option value="大氣測計學">大氣測計學</option>
+                <option value="國文">國文</option>
+                <option value="英文">英文</option>
+                <option value="法學">法學</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>考題年度 / 來源</label>
+              <input type="text" id="year" placeholder="例如：113普考、112地特、W1練習" />
             </div>
           </div>
+          <div class="form-group">
+            <label>考題題目</label>
+            <textarea id="question" rows="3" placeholder="輸入完整考題內容..."></textarea>
+          </div>
+          <div class="form-group">
+            <label>擬答 / 因果鏈 / 筆記文字</label>
+            <div class="editor-toolbar">
+              <button type="button" class="color-dot" style="background:#1e293b;" title="預設黑" onmousedown="event.preventDefault(); execFormat('foreColor', '#1e293b')"></button>
+              <button type="button" class="color-dot" style="background:#dc2626;" title="重點紅" onmousedown="event.preventDefault(); execFormat('foreColor', '#dc2626')"></button>
+              <button type="button" class="color-dot" style="background:#2563eb;" title="推導藍" onmousedown="event.preventDefault(); execFormat('foreColor', '#2563eb')"></button>
+              <button type="button" class="color-dot" style="background:#059669;" title="補充綠" onmousedown="event.preventDefault(); execFormat('foreColor', '#059669')"></button>
+              <button type="button" class="color-dot" style="background:#d97706;" title="警示橘" onmousedown="event.preventDefault(); execFormat('foreColor', '#d97706')"></button>
+              <div class="tool-divider"></div>
+              <button type="button" class="tool-btn" title="粗體" onmousedown="event.preventDefault(); execFormat('bold')">B</button>
+              <button type="button" class="tool-btn" style="text-decoration:underline;" title="底線" onmousedown="event.preventDefault(); execFormat('underline')">U</button>
+              <button type="button" class="tool-btn" id="formatPainterBtn" title="先選取已設定好顏色/粗體/底線的文字，點一下單次複製、連點兩下連續複製" onmousedown="event.preventDefault(); copyTextFormat()">🖌️ 複製格式</button>
+              <div class="tool-divider"></div>
+              <button type="button" class="tool-btn" title="編號階層" onmousedown="event.preventDefault(); execFormat('insertOrderedList')">1. 編號</button>
+              <button type="button" class="tool-btn" title="項目符號" onmousedown="event.preventDefault(); execFormat('insertUnorderedList')">• 項目</button>
+              <button type="button" class="tool-btn" title="增加縮排（下一層）" onmousedown="event.preventDefault(); execFormat('indent')">⇥ 縮排</button>
+              <button type="button" class="tool-btn" title="減少縮排（上一層）" onmousedown="event.preventDefault(); execFormat('outdent')">⇤ 凸排</button>
+            </div>
+            <div id="answerEditor" class="rich-editor" contenteditable="true" data-placeholder="輸入關鍵字、法條重點或因果推導階層..."></div>
+          </div>
+          <div class="form-group">
+            <label>📷 附加答案 / 筆記照片（自動壓縮並同步至私人雲端）</label>
+            <input type="file" id="imageInput" accept="image/*" onchange="handleImageUpload(event)" />
+            <div id="imagePreviewWrap" class="preview-wrap hidden">
+              <img id="imagePreview" src="" alt="預覽圖" />
+              <div style="margin-top:4px;">
+                <button type="button" class="btn btn-danger" style="padding:4px 10px; font-size:0.8rem;" onclick="removeCurrentImage()">移除這張照片</button>
+              </div>
+            </div>
+          </div>
+          <div style="display:flex; gap:8px; justify-content:flex-end;">
+            <button class="btn btn-outline" onclick="resetForm()">取消</button>
+            <button class="btn" id="saveBtn" onclick="saveItem()">儲存並同步至雲端</button>
+          </div>
         </div>
-        <div style="display:flex; gap:8px; justify-content:flex-end;">
-          <button class="btn btn-outline" onclick="resetForm()">取消</button>
-          <button class="btn" id="saveBtn" onclick="saveItem()">儲存並同步至雲端</button>
+
+        <!-- 搜尋與篩選列 -->
+        <div class="controls">
+          <input type="text" id="searchInput" class="search-box" placeholder="🔍 搜尋題目、答案關鍵字或年度..." oninput="renderList()" />
+          <select id="filterCategory" class="filter-box" onchange="renderList()">
+            <option value="ALL">全部科目 (6科)</option>
+            <option value="天氣學">天氣學</option>
+            <option value="大氣科學">大氣科學</option>
+            <option value="大氣測計學">大氣測計學</option>
+            <option value="國文">國文</option>
+            <option value="英文">英文</option>
+            <option value="法學">法學</option>
+          </select>
+          <select id="filterStatus" class="filter-box" onchange="renderList()">
+            <option value="ACTIVE">未讀（隱藏已讀）</option>
+            <option value="HIDDEN">已隱藏（已讀完）</option>
+            <option value="ALL">顯示全部</option>
+          </select>
         </div>
+
+        <!-- 題目列表 -->
+        <div id="listContainer"></div>
       </div>
 
-      <!-- 搜尋與篩選列 -->
-      <div class="controls">
-        <input type="text" id="searchInput" class="search-box" placeholder="🔍 搜尋題目、答案關鍵字或年度..." oninput="renderList()" />
-        <select id="filterCategory" class="filter-box" onchange="renderList()">
-          <option value="ALL">全部科目 (6科)</option>
-          <option value="天氣學">天氣學</option>
-          <option value="大氣科學">大氣科學</option>
-          <option value="大氣測計學">大氣測計學</option>
-          <option value="國文">國文</option>
-          <option value="英文">英文</option>
-          <option value="法學">法學</option>
-        </select>
-        <select id="filterStatus" class="filter-box" onchange="renderList()">
-          <option value="ACTIVE">未讀（隱藏已讀）</option>
-          <option value="HIDDEN">已隱藏（已讀完）</option>
-          <option value="ALL">顯示全部</option>
-        </select>
-      </div>
+      <!-- ==================== 分頁 2：單字頻率本 ==================== -->
+      <div id="vocabSection" class="hidden">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+          <span id="vocabSummary" style="font-size:0.85rem; color:var(--muted);">自動掃描英文題目與選項...</span>
+          <button class="btn btn-sm" onclick="toggleVocabAddForm()">＋ 手動補記單字／片語</button>
+        </div>
 
-      <!-- 題目列表 -->
-      <div id="listContainer"></div>
+        <!-- 手動補記表單 -->
+        <div id="vocabAddPanel" class="panel form-panel">
+          <h3 style="margin-top:0;">＋ 手動補記單字／片語</h3>
+          <p style="font-size:0.82rem; color:var(--muted); margin-top:-6px;">若輸入已存在的單字或片語，會自動幫它「次數 +1」並更新筆記。</p>
+          <div class="form-row">
+            <div class="form-group">
+              <label>英文單字或片語</label>
+              <input type="text" id="newVocabWord" placeholder="例如：associate A with B 或 freeze in fear" />
+            </div>
+            <div class="form-group" style="max-width:140px;">
+              <label>初始次數</label>
+              <input type="number" id="newVocabCount" value="1" min="1" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label>中文解釋 / 記憶筆記（選填）</label>
+            <input type="text" id="newVocabMeaning" placeholder="例如：將 A 與 B 聯想在一起" />
+          </div>
+          <div style="display:flex; gap:8px; justify-content:flex-end;">
+            <button class="btn btn-outline" onclick="toggleVocabAddForm(false)">取消</button>
+            <button class="btn" onclick="addManualVocab()">儲存並同步</button>
+          </div>
+        </div>
+
+        <!-- 單字搜尋與篩選 -->
+        <div class="controls">
+          <input type="text" id="vocabSearchInput" class="search-box" placeholder="🔍 搜尋英文單字、片語或中文筆記..." oninput="renderVocabList()" />
+          <select id="vocabFilterStatus" class="filter-box" onchange="renderVocabList()">
+            <option value="ACTIVE">未熟（隱藏已熟）</option>
+            <option value="STARRED">⭐ 只看常錯星號</option>
+            <option value="MANUAL">🟣 只看手動補記</option>
+            <option value="HIDDEN">✅ 已熟隱藏</option>
+            <option value="ALL">顯示全部</option>
+          </select>
+        </div>
+
+        <!-- 單字排行榜列表 -->
+        <div id="vocabListContainer"></div>
+      </div>
     </div>
   </div>
 
   <script>
     const CFG_KEY = 'meteo_github_sync_cfg';
     const DATA_FILE = 'data.json';
+    const VOCAB_FILE = 'vocab.json';
     let config = JSON.parse(localStorage.getItem(CFG_KEY) || 'null');
     let items = [];
     let currentFileSha = null;
+    let vocabMeta = {}; // { "word": { meaning, starred, hidden, mergeInto, manual, manualCount } }
+    let vocabFileSha = null;
+    let editingVocabWord = null;
     let currentImageBase64 = '';
     let copiedFormat = null;
-    let formatPainterMode = null; // 'single'（單次）或 'locked'（連續鎖定）
+    let formatPainterMode = null;
     let lastPainterClickTime = 0;
+
+    // 常見虛詞與題目固定字過濾表
+    const STOP_WORDS = new Set([
+      'the','and','that','have','for','not','with','you','this','but','his','from','they','say','her','she','will','one','all','would','there','their','what','out','about','who','get','which','when','make','can','like','time','just','him','know','take','into','year','your','good','some','could','them','see','other','than','then','now','look','only','come','its','over','think','also','back','after','use','two','how','our','work','first','well','way','even','new','want','because','any','these','give','day','most','are','was','were','been','being','has','had','does','did','doing','very','much','more','many','such','each','both','few','own','same','too','should','must','may','might','shall','where','why','while','during','before','through','between','under','above','below','around','among','against','without','within','along','across','behind','beyond','upon','since','until','unless','though','although','however','therefore','thus','hence','yet','still','already','always','never','often','sometimes','usually','really','almost','enough','quite','rather','here','again','once','ever','else','something','anything','nothing','everything','someone','anyone','everyone','people','passage','following','according','paragraph','author','meaning','closest','inferred','best','true','false','correct','incorrect','question','answer','word','words','can\'t','don\'t','didn\'t','aren\'t','isn\'t','wasn\'t','weren\'t','won\'t','they\'re','they\'ve','it\'s','that\'s','what\'s','there\'s'
+    ]);
+
+    function switchMainTab(tab) {
+      const isQuiz = tab === 'quiz';
+      document.getElementById('quizSection').classList.toggle('hidden', !isQuiz);
+      document.getElementById('vocabSection').classList.toggle('hidden', isQuiz);
+      document.getElementById('tabQuizBtn').classList.toggle('active', isQuiz);
+      document.getElementById('tabVocabBtn').classList.toggle('active', !isQuiz);
+      document.getElementById('headerAddBtn').classList.toggle('hidden', !isQuiz);
+      if (!isQuiz) renderVocabList();
+    }
 
     // 執行富文本格式指令（顏色、粗體、底線、階層清單、縮排）
     function execFormat(cmd, value = null) {
@@ -228,8 +324,6 @@
     function copyTextFormat() {
       const now = Date.now();
       const btn = document.getElementById('formatPainterBtn');
-
-      // 若在單次模式下 450 毫秒內連點第二下 → 升級為「連續鎖定模式」
       if (copiedFormat && formatPainterMode === 'single' && (now - lastPainterClickTime) < 450) {
         formatPainterMode = 'locked';
         btn.classList.remove('active');
@@ -237,13 +331,10 @@
         btn.innerText = '🔒 連續複製中 (點此結束)';
         return;
       }
-
-      // 若已開啟（且非雙擊）→ 點一下即關閉
       if (copiedFormat) {
         resetFormatPainter();
         return;
       }
-
       const sel = window.getSelection();
       if (!sel.rangeCount || sel.isCollapsed) {
         alert('請先反白選取一段「已經設好顏色、粗體或底線」的文字，再按複製格式！');
@@ -269,27 +360,16 @@
       if (!sel.rangeCount || sel.isCollapsed) return;
       const editor = document.getElementById('answerEditor');
       if (!editor.contains(sel.anchorNode)) return;
-
       document.execCommand('foreColor', false, copiedFormat.color);
-      if (document.queryCommandState('bold') !== copiedFormat.bold) {
-        document.execCommand('bold', false, null);
-      }
-      if (document.queryCommandState('underline') !== copiedFormat.underline) {
-        document.execCommand('underline', false, null);
-      }
-
-      // 只有在「單次模式」才自動關閉；「連續鎖定模式」會持續保留
-      if (formatPainterMode !== 'locked') {
-        resetFormatPainter();
-      }
+      if (document.queryCommandState('bold') !== copiedFormat.bold) document.execCommand('bold', false, null);
+      if (document.queryCommandState('underline') !== copiedFormat.underline) document.execCommand('underline', false, null);
+      if (formatPainterMode !== 'locked') resetFormatPainter();
     }
 
-    // 支援按 Esc 鍵快速結束連續複製格式
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && copiedFormat) resetFormatPainter();
     });
 
-    // 貼上純文字時去除外部網頁雜亂格式，並綁定複製格式套用事件
     document.addEventListener('DOMContentLoaded', () => {
       const editor = document.getElementById('answerEditor');
       if (editor) {
@@ -303,12 +383,9 @@
       }
     });
 
-    // 過濾潛在危險標籤，僅保留安全顏色與階層排版
     function sanitizeRichHtml(html) {
       if (!html) return '';
-      if (!/<[a-z][\s\S]*>/i.test(html)) {
-        return escapeHtml(html);
-      }
+      if (!/<[a-z][\s\S]*>/i.test(html)) return escapeHtml(html);
       const doc = new DOMParser().parseFromString(html, 'text/html');
       doc.querySelectorAll('script, style, iframe, object, embed, link, meta').forEach(el => el.remove());
       doc.querySelectorAll('*').forEach(el => {
@@ -321,7 +398,6 @@
       return doc.body.innerHTML;
     }
 
-    // 萃取純文字供搜尋比對使用
     function stripHtmlToText(html) {
       if (!html) return '';
       const div = document.createElement('div');
@@ -329,7 +405,6 @@
       return (div.textContent || div.innerText || '').trim();
     }
 
-    // 支援中文與大檔案的安全 Base64 編碼/解碼
     function utf8ToBase64(str) {
       const bytes = new TextEncoder().encode(str);
       let binary = '';
@@ -381,54 +456,46 @@
       location.reload();
     }
 
-    // 從私人倉庫讀取 data.json（支援大於 1MB 含大量照片的檔案）
+    // 同步讀取 data.json 與 vocab.json
     async function syncFromCloud(showToast = false, isInitialConnect = false) {
       setSyncStatus('🔄 正在從雲端同步...');
       const url = `https://api.github.com/repos/${config.owner}/${config.repo}/contents/${DATA_FILE}?t=${Date.now()}`;
       try {
         const res = await fetch(url, {
-          headers: {
-            'Authorization': `Bearer ${config.token}`,
-            'Accept': 'application/vnd.github+json'
-          }
+          headers: { 'Authorization': `Bearer ${config.token}`, 'Accept': 'application/vnd.github+json' }
         });
 
         if (res.status === 404) {
           currentFileSha = null;
           items = [];
-          renderList();
-          updateStorageInfo();
-          setSyncStatus('☁️ 已連線（尚無雲端題目，新增第一題後自動建立）');
-          return true;
-        }
-
-        if (!res.ok) {
+        } else if (!res.ok) {
           const errMsg = res.status === 401 ? '金鑰無效或已過期' : (res.status === 403 ? '權限不足，請確認 Contents 設為 Read and write' : `連線失敗 (${res.status})`);
           if (isInitialConnect) alert(`連線失敗：${errMsg}\n請檢查帳號、倉庫名稱與 Token 是否正確。`);
           setSyncStatus(`❌ ${errMsg}`, true);
           return false;
-        }
-
-        const data = await res.json();
-        currentFileSha = data.sha;
-        let rawJsonStr = '';
-
-        if (data.content) {
-          rawJsonStr = base64ToUtf8(data.content);
         } else {
-          const blobRes = await fetch(`https://api.github.com/repos/${config.owner}/${config.repo}/git/blobs/${data.sha}`, {
-            headers: { 'Authorization': `Bearer ${config.token}`, 'Accept': 'application/vnd.github+json' }
-          });
-          const blobData = await blobRes.json();
-          rawJsonStr = base64ToUtf8(blobData.content);
+          const data = await res.json();
+          currentFileSha = data.sha;
+          let rawJsonStr = '';
+          if (data.content) {
+            rawJsonStr = base64ToUtf8(data.content);
+          } else {
+            const blobRes = await fetch(`https://api.github.com/repos/${config.owner}/${config.repo}/git/blobs/${data.sha}`, {
+              headers: { 'Authorization': `Bearer ${config.token}`, 'Accept': 'application/vnd.github+json' }
+            });
+            const blobData = await blobRes.json();
+            rawJsonStr = base64ToUtf8(blobData.content);
+          }
+          items = JSON.parse(rawJsonStr || '[]');
+          items.sort((a, b) => b.id - a.id);
         }
 
-        items = JSON.parse(rawJsonStr || '[]');
-        items.sort((a, b) => b.id - a.id);
+        await syncVocabFromCloud();
         renderList();
+        renderVocabList();
         updateStorageInfo();
         setSyncStatus(`☁️ 已同步 (${new Date().toLocaleTimeString().slice(0,5)})`);
-        if (showToast) alert('已從雲端載入最新題庫！');
+        if (showToast) alert('已從雲端載入最新題庫與單字本！');
         return true;
       } catch (e) {
         if (isInitialConnect) alert('網路連線異常，請稍後再試。');
@@ -437,9 +504,29 @@
       }
     }
 
-    // 將最新題庫寫回私人倉庫
+    async function syncVocabFromCloud() {
+      const url = `https://api.github.com/repos/${config.owner}/${config.repo}/contents/${VOCAB_FILE}?t=${Date.now()}`;
+      try {
+        const res = await fetch(url, {
+          headers: { 'Authorization': `Bearer ${config.token}`, 'Accept': 'application/vnd.github+json' }
+        });
+        if (res.status === 404) {
+          vocabFileSha = null;
+          vocabMeta = {};
+          return;
+        }
+        if (res.ok) {
+          const data = await res.json();
+          vocabFileSha = data.sha;
+          vocabMeta = JSON.parse(base64ToUtf8(data.content) || '{}');
+        }
+      } catch (e) {
+        console.warn('vocab sync failed', e);
+      }
+    }
+
     async function pushToCloud() {
-      setSyncStatus('⬆️ 正在上傳同步至雲端...');
+      setSyncStatus('⬆️ 正在上傳題庫至雲端...');
       const url = `https://api.github.com/repos/${config.owner}/${config.repo}/contents/${DATA_FILE}`;
       const body = {
         message: `Update exam notes (${new Date().toLocaleString()})`,
@@ -450,14 +537,9 @@
       try {
         const res = await fetch(url, {
           method: 'PUT',
-          headers: {
-            'Authorization': `Bearer ${config.token}`,
-            'Accept': 'application/vnd.github+json',
-            'Content-Type': 'application/json'
-          },
+          headers: { 'Authorization': `Bearer ${config.token}`, 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json' },
           body: JSON.stringify(body)
         });
-
         if (res.status === 409) {
           alert('偵測到其他裝置剛剛更新過題庫！請先按右上角「🔄 重新同步」取得最新資料後再儲存。');
           setSyncStatus('⚠️ 版本衝突，請先重新同步', true);
@@ -468,7 +550,6 @@
           setSyncStatus('❌ 雲端儲存失敗', true);
           return false;
         }
-
         const result = await res.json();
         currentFileSha = result.content.sha;
         updateStorageInfo();
@@ -477,6 +558,40 @@
       } catch (e) {
         alert('上傳失敗，請確認網路連線。');
         setSyncStatus('❌ 上傳失敗', true);
+        return false;
+      }
+    }
+
+    async function pushVocabToCloud() {
+      setSyncStatus('⬆️ 正在同步單字本...');
+      const url = `https://api.github.com/repos/${config.owner}/${config.repo}/contents/${VOCAB_FILE}`;
+      const body = {
+        message: `Update vocab notes (${new Date().toLocaleString()})`,
+        content: utf8ToBase64(JSON.stringify(vocabMeta))
+      };
+      if (vocabFileSha) body.sha = vocabFileSha;
+
+      try {
+        const res = await fetch(url, {
+          method: 'PUT',
+          headers: { 'Authorization': `Bearer ${config.token}`, 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        if (res.status === 409) {
+          alert('其他裝置剛更新過單字本，請按「🔄 重新同步」後再操作。');
+          setSyncStatus('⚠️ 單字本版本衝突', true);
+          return false;
+        }
+        if (!res.ok) {
+          setSyncStatus(`❌ 單字本同步失敗 (${res.status})`, true);
+          return false;
+        }
+        const result = await res.json();
+        vocabFileSha = result.content.sha;
+        setSyncStatus(`☁️ 單字本已同步 (${new Date().toLocaleTimeString().slice(0,5)})`);
+        return true;
+      } catch (e) {
+        setSyncStatus('❌ 單字本上傳失敗', true);
         return false;
       }
     }
@@ -498,16 +613,14 @@
         img.onload = function() {
           const canvas = document.createElement('canvas');
           const MAX_WIDTH = 1100;
-          let width = img.width;
-          let height = img.height;
+          let width = img.width, height = img.height;
           if (width > MAX_WIDTH) {
             height = Math.round((height * MAX_WIDTH) / width);
             width = MAX_WIDTH;
           }
           canvas.width = width;
           canvas.height = height;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, width, height);
+          canvas.getContext('2d').drawImage(img, 0, 0, width, height);
           currentImageBase64 = canvas.toDataURL('image/jpeg', 0.78);
           document.getElementById('imagePreview').src = currentImageBase64;
           document.getElementById('imagePreviewWrap').classList.remove('hidden');
@@ -549,7 +662,6 @@
       const question = document.getElementById('question').value.trim();
       const editorEl = document.getElementById('answerEditor');
       const answer = stripHtmlToText(editorEl.innerHTML) ? sanitizeRichHtml(editorEl.innerHTML) : '';
-
       if (!question) return alert('請輸入考題題目！');
 
       const btn = document.getElementById('saveBtn');
@@ -560,10 +672,7 @@
       const existing = id ? items.find(x => x.id == id) : null;
       const record = {
         id: id ? Number(id) : Date.now(),
-        category,
-        year,
-        question,
-        answer,
+        category, year, question, answer,
         image: currentImageBase64,
         hidden: existing ? Boolean(existing.hidden) : false
       };
@@ -578,7 +687,6 @@
       const ok = await pushToCloud();
       btn.disabled = false;
       btn.innerText = '儲存並同步至雲端';
-
       if (ok) {
         resetForm();
         renderList();
@@ -647,7 +755,8 @@
     }
 
     function renderList() {
-      const keyword = document.getElementById('searchInput').value.toLowerCase();
+      const rawKeyword = document.getElementById('searchInput').value.toLowerCase().trim();
+      const keywords = rawKeyword ? rawKeyword.split('|').map(k => k.trim()).filter(Boolean) : [];
       const filterCat = document.getElementById('filterCategory').value;
       const filterStatus = document.getElementById('filterStatus').value;
       const container = document.getElementById('listContainer');
@@ -659,11 +768,12 @@
                             (filterStatus === 'ACTIVE' && !isHidden) ||
                             (filterStatus === 'HIDDEN' && isHidden);
         const matchCat = filterCat === 'ALL' || item.category === filterCat;
+        if (!matchStatus || !matchCat) return false;
+        if (keywords.length === 0) return true;
+        const qText = item.question.toLowerCase();
         const plainAns = stripHtmlToText(item.answer || '').toLowerCase();
-        const matchKey = item.question.toLowerCase().includes(keyword) ||
-                         plainAns.includes(keyword) ||
-                         item.year.toLowerCase().includes(keyword);
-        return matchStatus && matchCat && matchKey;
+        const yText = item.year.toLowerCase();
+        return keywords.some(k => qText.includes(k) || plainAns.includes(k) || yText.includes(k));
       });
 
       if (filtered.length === 0) {
@@ -705,8 +815,237 @@
       `}).join('');
     }
 
+    // ==================== 單字頻率本邏輯 ====================
+    function buildVocabEntries() {
+      const englishItems = items.filter(i => i.category === '英文');
+      const rawMap = {}; // word -> { autoCount }
+
+      // 1. 掃描英文題目與選項（不掃詳解）
+      englishItems.forEach(item => {
+        const matches = (item.question || '').toLowerCase().match(/[a-z]+(?:'[a-z]+)*/g) || [];
+        matches.forEach(w => {
+          if (w.length <= 2 || STOP_WORDS.has(w)) return;
+          rawMap[w] = (rawMap[w] || 0) + 1;
+        });
+      });
+
+      // 2. 合併詞形與整合手動補記單字／片語
+      const finalMap = {}; // word -> { word, autoCount, manualCount, mergedFrom: [], meta }
+      const ensureEntry = (w) => {
+        if (!finalMap[w]) {
+          finalMap[w] = {
+            word: w,
+            autoCount: 0,
+            manualCount: (vocabMeta[w] && Number(vocabMeta[w].manualCount)) || 0,
+            mergedFrom: [],
+            meta: vocabMeta[w] || {}
+          };
+        }
+        return finalMap[w];
+      };
+
+      // 先處理掃描到的單字
+      Object.entries(rawMap).forEach(([w, cnt]) => {
+        const target = (vocabMeta[w] && vocabMeta[w].mergeInto) ? vocabMeta[w].mergeInto.toLowerCase().trim() : '';
+        if (target && target !== w) {
+          const entry = ensureEntry(target);
+          entry.autoCount += cnt;
+          if (!entry.mergedFrom.includes(w)) entry.mergedFrom.push(w);
+        } else {
+          const entry = ensureEntry(w);
+          entry.autoCount += cnt;
+        }
+      });
+
+      // 再加入手動補記的單字或片語（若尚未在列表中）
+      Object.entries(vocabMeta).forEach(([w, meta]) => {
+        if (meta.mergeInto && meta.mergeInto.toLowerCase().trim() !== w) return;
+        if (!finalMap[w] && (meta.manual || meta.meaning || meta.starred || meta.manualCount)) {
+          const entry = ensureEntry(w);
+          // 若是片語（含空白），順便算一下在英文題目中出現幾次
+          if (w.includes(' ')) {
+            let phraseCnt = 0;
+            englishItems.forEach(item => {
+              const q = (item.question || '').toLowerCase();
+              let idx = q.indexOf(w);
+              while (idx !== -1) { phraseCnt++; idx = q.indexOf(w, idx + w.length); }
+            });
+            entry.autoCount = phraseCnt;
+          }
+        }
+      });
+
+      return Object.values(finalMap).map(e => ({
+        ...e,
+        totalCount: e.autoCount + e.manualCount
+      })).sort((a, b) => b.totalCount - a.totalCount || a.word.localeCompare(b.word));
+    }
+
+    function toggleVocabAddForm(forceShow) {
+      const panel = document.getElementById('vocabAddPanel');
+      if (forceShow === undefined) panel.classList.toggle('active');
+      else panel.classList.toggle('active', forceShow);
+    }
+
+    async function addManualVocab() {
+      const word = document.getElementById('newVocabWord').value.trim().toLowerCase();
+      const addCnt = Math.max(1, parseInt(document.getElementById('newVocabCount').value, 10) || 1);
+      const meaning = document.getElementById('newVocabMeaning').value.trim();
+      if (!word) return alert('請輸入英文單字或片語！');
+
+      if (!vocabMeta[word]) {
+        vocabMeta[word] = { meaning, starred: false, hidden: false, mergeInto: '', manual: true, manualCount: addCnt };
+      } else {
+        vocabMeta[word].manual = true;
+        vocabMeta[word].manualCount = (Number(vocabMeta[word].manualCount) || 0) + addCnt;
+        if (meaning) vocabMeta[word].meaning = meaning;
+        vocabMeta[word].hidden = false;
+      }
+
+      document.getElementById('newVocabWord').value = '';
+      document.getElementById('newVocabCount').value = '1';
+      document.getElementById('newVocabMeaning').value = '';
+      toggleVocabAddForm(false);
+      renderVocabList();
+      await pushVocabToCloud();
+    }
+
+    async function toggleVocabFlag(word, flag) {
+      if (!vocabMeta[word]) vocabMeta[word] = { meaning: '', starred: false, hidden: false, mergeInto: '', manual: false, manualCount: 0 };
+      vocabMeta[word][flag] = !vocabMeta[word][flag];
+      renderVocabList();
+      await pushVocabToCloud();
+    }
+
+    async function adjustVocabCount(word, delta) {
+      if (!vocabMeta[word]) vocabMeta[word] = { meaning: '', starred: false, hidden: false, mergeInto: '', manual: false, manualCount: 0 };
+      vocabMeta[word].manualCount = (Number(vocabMeta[word].manualCount) || 0) + delta;
+      renderVocabList();
+      await pushVocabToCloud();
+    }
+
+    function openVocabEdit(word) {
+      editingVocabWord = (editingVocabWord === word) ? null : word;
+      renderVocabList();
+    }
+
+    async function saveVocabEdit(word) {
+      const meaning = document.getElementById(`v-meaning-${encodeURIComponent(word)}`).value.trim();
+      const mergeInto = document.getElementById(`v-merge-${encodeURIComponent(word)}`).value.trim().toLowerCase();
+      if (mergeInto === word) return alert('不能合併到自己喔！');
+      if (!vocabMeta[word]) vocabMeta[word] = { meaning: '', starred: false, hidden: false, mergeInto: '', manual: false, manualCount: 0 };
+      vocabMeta[word].meaning = meaning;
+      vocabMeta[word].mergeInto = mergeInto;
+      editingVocabWord = null;
+      renderVocabList();
+      await pushVocabToCloud();
+    }
+
+    async function deleteManualVocab(word) {
+      if (!confirm(`確定要刪除手動補記的「${word}」嗎？`)) return;
+      delete vocabMeta[word];
+      editingVocabWord = null;
+      renderVocabList();
+      await pushVocabToCloud();
+    }
+
+    function lookupVocabInQuiz(word, mergedFromStr) {
+      const terms = [word];
+      if (mergedFromStr) terms.push(...mergedFromStr.split(',').filter(Boolean));
+      document.getElementById('filterCategory').value = '英文';
+      document.getElementById('filterStatus').value = 'ALL';
+      document.getElementById('searchInput').value = terms.join('|');
+      switchMainTab('quiz');
+      renderList();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderVocabList() {
+      const allEntries = buildVocabEntries();
+      const keyword = (document.getElementById('vocabSearchInput')?.value || '').toLowerCase().trim();
+      const status = document.getElementById('vocabFilterStatus')?.value || 'ACTIVE';
+      const container = document.getElementById('vocabListContainer');
+      const summaryEl = document.getElementById('vocabSummary');
+      if (!container) return;
+
+      const starCnt = allEntries.filter(e => e.meta.starred).length;
+      const hidCnt = allEntries.filter(e => e.meta.hidden).length;
+      summaryEl.innerText = `共 ${allEntries.length} 字｜⭐ 常錯 ${starCnt}｜✅ 已熟 ${hidCnt}`;
+
+      const filtered = allEntries.filter(e => {
+        const isHidden = Boolean(e.meta.hidden);
+        const isStarred = Boolean(e.meta.starred);
+        const isManual = Boolean(e.meta.manual);
+        const matchStatus = status === 'ALL' ||
+          (status === 'ACTIVE' && !isHidden) ||
+          (status === 'STARRED' && isStarred) ||
+          (status === 'MANUAL' && isManual) ||
+          (status === 'HIDDEN' && isHidden);
+        if (!matchStatus) return false;
+        if (!keyword) return true;
+        return e.word.includes(keyword) || (e.meta.meaning || '').toLowerCase().includes(keyword) || e.mergedFrom.some(m => m.includes(keyword));
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = '<div class="empty">找不到符合的單字，請先匯入英文考題或點上方「＋ 手動補記」！</div>';
+        return;
+      }
+
+      container.innerHTML = filtered.slice(0, 200).map(e => {
+        const wEnc = encodeURIComponent(e.word);
+        const wEsc = escapeHtml(e.word);
+        const isHidden = Boolean(e.meta.hidden);
+        const isStarred = Boolean(e.meta.starred);
+        const isManual = Boolean(e.meta.manual);
+        const isEditing = editingVocabWord === e.word;
+        const mergedStr = e.mergedFrom.join(',');
+        return `
+        <div class="vocab-card ${isHidden ? 'is-hidden-item' : ''}">
+          <div class="vocab-top">
+            <div>
+              <span class="vocab-word">${wEsc}</span>
+              ${isStarred ? '<span class="badge star-tag">⭐ 常錯</span>' : ''}
+              ${isManual ? '<span class="badge manual-tag">手動</span>' : ''}
+              ${isHidden ? '<span class="badge done-tag">已熟</span>' : ''}
+            </div>
+            <span class="vocab-count">出現 ${e.totalCount} 次</span>
+          </div>
+          ${e.mergedFrom.length ? `<div class="vocab-merged">🔗 已合併詞形：${escapeHtml(e.mergedFrom.join(', '))}</div>` : ''}
+          ${e.meta.meaning ? `<div class="vocab-meaning">${escapeHtml(e.meta.meaning)}</div>` : ''}
+          <div class="card-actions" style="margin-top:8px;">
+            <button class="btn btn-outline btn-sm" onclick="lookupVocabInQuiz('${wEsc.replace(/'/g, "\\'")}', '${escapeHtml(mergedStr).replace(/'/g, "\\'")}')">🔍 查考題</button>
+            <button class="btn btn-sm ${isStarred ? 'btn-star' : 'btn-outline'}" onclick="toggleVocabFlag('${wEsc.replace(/'/g, "\\'")}', 'starred')">${isStarred ? '⭐ 已標記' : '☆ 常錯'}</button>
+            <button class="btn btn-sm ${isHidden ? 'btn-outline' : 'btn-done'}" onclick="toggleVocabFlag('${wEsc.replace(/'/g, "\\'")}', 'hidden')">${isHidden ? '↩️ 取消隱藏' : '✅ 已熟隱藏'}</button>
+            <button class="btn btn-outline btn-sm" onclick="adjustVocabCount('${wEsc.replace(/'/g, "\\'")}', 1)">＋1</button>
+            <button class="btn btn-outline btn-sm" onclick="openVocabEdit('${wEsc.replace(/'/g, "\\'")}')">✏️ 筆記 / 合併</button>
+          </div>
+          ${isEditing ? `
+          <div class="vocab-edit-box">
+            <div>
+              <label>中文解釋 / 記憶筆記</label>
+              <input type="text" id="v-meaning-${wEnc}" value="${escapeHtml(e.meta.meaning || '')}" placeholder="輸入中文意思、詞性或同義字..." />
+            </div>
+            <div>
+              <label>🔗 合併至原形（選填，例如把 froze 填寫 freeze 即可合併計算）</label>
+              <input type="text" id="v-merge-${wEnc}" value="${escapeHtml(e.meta.mergeInto || '')}" placeholder="留空表示不合併" />
+            </div>
+            <div class="vocab-edit-row" style="justify-content:space-between;">
+              <div style="display:flex; gap:6px;">
+                <button class="btn btn-outline btn-sm" onclick="adjustVocabCount('${wEsc.replace(/'/g, "\\'")}', -1)">次數 -1</button>
+                ${isManual ? `<button class="btn btn-danger btn-sm" onclick="deleteManualVocab('${wEsc.replace(/'/g, "\\'")}')">刪除</button>` : ''}
+              </div>
+              <div style="display:flex; gap:6px;">
+                <button class="btn btn-outline btn-sm" onclick="openVocabEdit(null)">取消</button>
+                <button class="btn btn-sm" onclick="saveVocabEdit('${wEsc.replace(/'/g, "\\'")}')">儲存設定</button>
+              </div>
+            </div>
+          </div>` : ''}
+        </div>`;
+      }).join('');
+    }
+
     function escapeHtml(str) {
-      return str.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+      return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
     }
 
     function exportData() {
@@ -735,6 +1074,7 @@
             items.sort((a, b) => b.id - a.id);
             if (await pushToCloud()) {
               renderList();
+              renderVocabList();
               alert('匯入並同步至雲端成功！');
             }
           }
