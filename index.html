@@ -69,15 +69,15 @@
     .main-tab-btn { background: transparent; border: none; padding: 8px 16px; border-radius: 6px; font-size: 0.95rem; font-weight: 700; color: var(--muted); cursor: pointer; }
     .main-tab-btn.active { background: #dbeafe; color: #1d4ed8; }
 
-    /* 單字頻率本樣式 */
+    /* 單字頻率本與原地編輯樣式 */
     .vocab-card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; margin-bottom: 10px; }
     .vocab-card.is-hidden-item { background: #f8fafc; border-style: dashed; opacity: 0.88; }
     .vocab-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
     .vocab-word { font-size: 1.15rem; font-weight: 700; color: #0f172a; }
     .vocab-count { background: #eff6ff; color: #1d4ed8; font-weight: 700; font-size: 0.85rem; padding: 3px 10px; border-radius: 999px; border: 1px solid #bfdbfe; }
-    .vocab-meaning { margin-top: 6px; font-size: 0.92rem; color: #334155; background: #f8fafc; padding: 8px 10px; border-radius: 6px; border-left: 3px solid var(--primary); }
+    .vocab-meaning { margin-top: 8px; font-size: 0.92rem; color: #334155; background: #f8fafc; padding: 8px 10px; border-radius: 6px; border-left: 3px solid var(--primary); }
     .vocab-merged { margin-top: 4px; font-size: 0.78rem; color: var(--muted); }
-    .vocab-edit-box { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); display: flex; flex-direction: column; gap: 8px; }
+    .vocab-edit-box, .quiz-edit-box { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border); display: flex; flex-direction: column; gap: 10px; }
     .vocab-edit-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
     /* 富文本顏色、底線、複製格式與階層工具列樣式（考古題與單字本共用） */
@@ -142,10 +142,9 @@
 
       <!-- ==================== 分頁 1：考古題庫 ==================== -->
       <div id="quizSection">
-        <!-- 新增 / 編輯表單 -->
+        <!-- 新增表單 -->
         <div id="formPanel" class="panel form-panel">
           <h3 id="formTitle" style="margin-top:0;">新增考題</h3>
-          <input type="hidden" id="editId" />
           <div class="form-row">
             <div class="form-group">
               <label>考科分類</label>
@@ -270,6 +269,8 @@
     let currentFileSha = null;
     let vocabMeta = {}; // { "word": { meaning, starred, hidden, mergeInto, manual, manualCount } }
     let vocabFileSha = null;
+    let editingQuizId = null;
+    let inlineImageBase64 = '';
     let editingVocabWord = null;
     let currentImageBase64 = '';
     let copiedFormat = null;
@@ -620,9 +621,7 @@
       document.getElementById('storageInfo').innerText = `未讀 ${activeCount}｜已隱藏 ${hiddenCount}｜雲端 ${usedMB} MB`;
     }
 
-    function handleImageUpload(event) {
-      const file = event.target.files[0];
-      if (!file) return;
+    function compressImageFile(file, callback) {
       const reader = new FileReader();
       reader.onload = function(e) {
         const img = new Image();
@@ -637,13 +636,21 @@
           canvas.width = width;
           canvas.height = height;
           canvas.getContext('2d').drawImage(img, 0, 0, width, height);
-          currentImageBase64 = canvas.toDataURL('image/jpeg', 0.78);
-          document.getElementById('imagePreview').src = currentImageBase64;
-          document.getElementById('imagePreviewWrap').classList.remove('hidden');
+          callback(canvas.toDataURL('image/jpeg', 0.78));
         };
         img.src = e.target.result;
       };
       reader.readAsDataURL(file);
+    }
+
+    function handleImageUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      compressImageFile(file, (base64) => {
+        currentImageBase64 = base64;
+        document.getElementById('imagePreview').src = base64;
+        document.getElementById('imagePreviewWrap').classList.remove('hidden');
+      });
     }
 
     function removeCurrentImage() {
@@ -653,6 +660,26 @@
       document.getElementById('imagePreviewWrap').classList.add('hidden');
     }
 
+    function handleInlineImageUpload(event, id) {
+      const file = event.target.files[0];
+      if (!file) return;
+      compressImageFile(file, (base64) => {
+        inlineImageBase64 = base64;
+        document.getElementById(`q-img-preview-${id}`).src = base64;
+        document.getElementById(`q-img-wrap-${id}`).classList.remove('hidden');
+      });
+    }
+
+    function removeInlineImage(id) {
+      inlineImageBase64 = '';
+      const input = document.getElementById(`q-img-input-${id}`);
+      if (input) input.value = '';
+      const preview = document.getElementById(`q-img-preview-${id}`);
+      if (preview) preview.src = '';
+      const wrap = document.getElementById(`q-img-wrap-${id}`);
+      if (wrap) wrap.classList.add('hidden');
+    }
+
     function toggleForm(show = true) {
       const panel = document.getElementById('formPanel');
       if (show) panel.classList.add('active');
@@ -660,8 +687,6 @@
     }
 
     function resetForm() {
-      document.getElementById('editId').value = '';
-      document.getElementById('formTitle').innerText = '新增考題';
       document.getElementById('category').value = '天氣學';
       document.getElementById('year').value = '';
       document.getElementById('question').value = '';
@@ -672,7 +697,6 @@
     }
 
     async function saveItem() {
-      const id = document.getElementById('editId').value;
       const category = document.getElementById('category').value;
       const year = document.getElementById('year').value.trim() || '未標註年度';
       const question = document.getElementById('question').value.trim();
@@ -685,20 +709,13 @@
       btn.innerText = '同步上傳中...';
 
       const backup = [...items];
-      const existing = id ? items.find(x => x.id == id) : null;
       const record = {
-        id: id ? Number(id) : Date.now(),
+        id: Date.now(),
         category, year, question, answer,
         image: currentImageBase64,
-        hidden: existing ? Boolean(existing.hidden) : false
+        hidden: false
       };
-
-      if (id) {
-        const idx = items.findIndex(x => x.id == id);
-        if (idx > -1) items[idx] = record;
-      } else {
-        items.unshift(record);
-      }
+      items.unshift(record);
 
       const ok = await pushToCloud();
       btn.disabled = false;
@@ -711,25 +728,65 @@
       }
     }
 
+    // 考古題原地編輯
     function editItem(id) {
+      resetFormatPainter();
+      if (editingQuizId === id) {
+        editingQuizId = null;
+        inlineImageBase64 = '';
+        renderList();
+        return;
+      }
       const item = items.find(x => x.id === id);
       if (!item) return;
-      document.getElementById('editId').value = item.id;
-      document.getElementById('formTitle').innerText = '編輯考題';
-      document.getElementById('category').value = item.category;
-      document.getElementById('year').value = item.year;
-      document.getElementById('question').value = item.question;
-      document.getElementById('answerEditor').innerHTML = item.answer ? sanitizeRichHtml(item.answer) : '';
+      editingQuizId = id;
+      inlineImageBase64 = item.image || '';
+      renderList();
+    }
+
+    function cancelInlineQuizEdit() {
+      editingQuizId = null;
+      inlineImageBase64 = '';
       resetFormatPainter();
-      if (item.image) {
-        currentImageBase64 = item.image;
-        document.getElementById('imagePreview').src = item.image;
-        document.getElementById('imagePreviewWrap').classList.remove('hidden');
-      } else {
-        removeCurrentImage();
+      renderList();
+    }
+
+    async function saveInlineQuizEdit(id) {
+      const category = document.getElementById(`q-cat-${id}`).value;
+      const year = document.getElementById(`q-year-${id}`).value.trim() || '未標註年度';
+      const question = document.getElementById(`q-quest-${id}`).value.trim();
+      const editorEl = document.getElementById(`q-ans-${id}`);
+      const answer = (editorEl && stripHtmlToText(editorEl.innerHTML)) ? sanitizeRichHtml(editorEl.innerHTML) : '';
+      if (!question) return alert('請輸入考題題目！');
+
+      const btn = document.getElementById(`q-save-btn-${id}`);
+      btn.disabled = true;
+      btn.innerText = '同步上傳中...';
+
+      const backup = [...items];
+      const idx = items.findIndex(x => x.id === id);
+      if (idx > -1) {
+        items[idx] = {
+          ...items[idx],
+          category,
+          year,
+          question,
+          answer,
+          image: inlineImageBase64
+        };
       }
-      toggleForm(true);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+
+      const ok = await pushToCloud();
+      if (ok) {
+        editingQuizId = null;
+        inlineImageBase64 = '';
+        resetFormatPainter();
+        renderList();
+      } else {
+        items = backup;
+        btn.disabled = false;
+        btn.innerText = '儲存並同步至雲端';
+      }
     }
 
     async function toggleItemHidden(id) {
@@ -751,6 +808,7 @@
       if (!confirm('確定要刪除這題並同步至雲端嗎？')) return;
       const backup = [...items];
       items = items.filter(x => x.id !== id);
+      if (editingQuizId === id) editingQuizId = null;
       const ok = await pushToCloud();
       if (ok) renderList();
       else items = backup;
@@ -777,6 +835,7 @@
       const filterStatus = document.getElementById('filterStatus').value;
       const container = document.getElementById('listContainer');
       const commonSubjects = ['國文', '英文', '法學'];
+      const allCategories = ['天氣學', '大氣科學', '大氣測計學', '國文', '英文', '法學'];
 
       const filtered = items.filter(item => {
         const isHidden = Boolean(item.hidden);
@@ -803,6 +862,7 @@
       container.innerHTML = filtered.map(item => {
         const isCommon = commonSubjects.includes(item.category);
         const isHidden = Boolean(item.hidden);
+        const isEditing = editingQuizId === item.id;
         const safeAnsHtml = item.answer ? sanitizeRichHtml(item.answer) : '';
         return `
         <div class="card ${isHidden ? 'is-hidden-item' : ''}">
@@ -824,17 +884,64 @@
           <div class="card-actions">
             <button class="btn btn-outline" onclick="toggleAnswer(${item.id})">👁️ 顯示 / 隱藏答案</button>
             <button class="btn ${isHidden ? 'btn-outline' : 'btn-done'}" onclick="toggleItemHidden(${item.id})">${isHidden ? '↩️ 取消隱藏' : '✅ 已讀隱藏'}</button>
-            <button class="btn btn-outline" onclick="editItem(${item.id})">✏️ 編輯</button>
+            <button class="btn btn-outline" onclick="editItem(${item.id})">${isEditing ? '收合編輯' : '✏️ 編輯'}</button>
             <button class="btn btn-danger" onclick="deleteItem(${item.id})">刪除</button>
           </div>
+          ${isEditing ? `
+          <div class="quiz-edit-box">
+            <div class="form-row" style="margin-bottom:0;">
+              <div class="form-group" style="margin-bottom:0;">
+                <label>考科分類</label>
+                <select id="q-cat-${item.id}">
+                  ${allCategories.map(c => `<option value="${c}" ${item.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+                </select>
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label>考題年度 / 來源</label>
+                <input type="text" id="q-year-${item.id}" value="${escapeHtml(item.year)}" />
+              </div>
+            </div>
+            <div>
+              <label>考題題目</label>
+              <textarea id="q-quest-${item.id}" rows="3">${escapeHtml(item.question)}</textarea>
+            </div>
+            <div>
+              <label>擬答 / 因果鏈 / 筆記文字</label>
+              ${buildToolbarHtml(`q-ans-${item.id}`)}
+              <div id="q-ans-${item.id}" class="rich-editor" contenteditable="true" data-placeholder="輸入關鍵字、法條重點或因果推導階層..."></div>
+            </div>
+            <div>
+              <label>📷 附加答案 / 筆記照片</label>
+              <input type="file" id="q-img-input-${item.id}" accept="image/*" onchange="handleInlineImageUpload(event, ${item.id})" />
+              <div id="q-img-wrap-${item.id}" class="preview-wrap ${inlineImageBase64 ? '' : 'hidden'}">
+                <img id="q-img-preview-${item.id}" src="${inlineImageBase64}" alt="預覽圖" />
+                <div style="margin-top:4px;">
+                  <button type="button" class="btn btn-danger btn-sm" onclick="removeInlineImage(${item.id})">移除這張照片</button>
+                </div>
+              </div>
+            </div>
+            <div style="display:flex; gap:8px; justify-content:flex-end;">
+              <button class="btn btn-outline btn-sm" onclick="cancelInlineQuizEdit()">取消</button>
+              <button class="btn btn-sm" id="q-save-btn-${item.id}" onclick="saveInlineQuizEdit(${item.id})">儲存並同步至雲端</button>
+            </div>
+          </div>` : ''}
         </div>
       `}).join('');
+
+      if (editingQuizId) {
+        const item = items.find(x => x.id === editingQuizId);
+        const editorEl = document.getElementById(`q-ans-${editingQuizId}`);
+        if (item && editorEl && editorEl.dataset.boundRich !== '1') {
+          editorEl.innerHTML = item.answer ? sanitizeRichHtml(item.answer) : '';
+          bindRichEditorEvents(editorEl);
+        }
+      }
     }
 
     // ==================== 單字頻率本邏輯 ====================
     function buildVocabEntries() {
       const englishItems = items.filter(i => i.category === '英文');
-      const rawMap = {}; // word -> { autoCount }
+      const rawMap = {};
 
       // 1. 掃描英文題目與選項（同一題內重複出現只算 1 次，計算「出現題數」）
       englishItems.forEach(item => {
@@ -847,7 +954,7 @@
       });
 
       // 2. 合併詞形與整合手動補記單字／片語
-      const finalMap = {}; // word -> { word, autoCount, manualCount, mergedFrom: [], meta }
+      const finalMap = {};
       const ensureEntry = (w) => {
         if (!finalMap[w]) {
           finalMap[w] = {
@@ -861,7 +968,6 @@
         return finalMap[w];
       };
 
-      // 先處理掃描到的單字
       Object.entries(rawMap).forEach(([w, cnt]) => {
         const target = (vocabMeta[w] && vocabMeta[w].mergeInto) ? vocabMeta[w].mergeInto.toLowerCase().trim() : '';
         if (target && target !== w) {
@@ -874,12 +980,10 @@
         }
       });
 
-      // 再加入手動補記的單字或片語（若尚未在列表中）
       Object.entries(vocabMeta).forEach(([w, meta]) => {
         if (meta.mergeInto && meta.mergeInto.toLowerCase().trim() !== w) return;
         if (!finalMap[w] && (meta.manual || stripHtmlToText(meta.meaning || '') || meta.starred || meta.manualCount)) {
           const entry = ensureEntry(w);
-          // 若是片語（含空白），計算在幾道英文題目中出現過（一題最多算 1 次）
           if (w.includes(' ')) {
             let phraseCnt = 0;
             englishItems.forEach(item => {
@@ -945,23 +1049,19 @@
       await pushVocabToCloud();
     }
 
+    function toggleVocabNote(wEnc) {
+      const el = document.getElementById(`v-note-${wEnc}`);
+      if (el) el.classList.toggle('hidden');
+    }
+
     function openVocabEdit(word) {
       resetFormatPainter();
       editingVocabWord = (editingVocabWord === word) ? null : word;
       renderVocabList();
-      if (editingVocabWord) {
-        const wEnc = encodeURIComponent(editingVocabWord);
-        const editorEl = document.getElementById(`v-meaning-${wEnc}`);
-        if (editorEl) {
-          const rawMeaning = (vocabMeta[editingVocabWord] && vocabMeta[editingVocabWord].meaning) || '';
-          editorEl.innerHTML = rawMeaning ? sanitizeRichHtml(rawMeaning) : '';
-          bindRichEditorEvents(editorEl);
-        }
-      }
     }
 
     async function saveVocabEdit(word) {
-      const wEnc = encodeURIComponent(word);
+      const wEnc = encodeURIComponent(word).replace(/'/g, '%27');
       const editorEl = document.getElementById(`v-meaning-${wEnc}`);
       const meaning = (editorEl && stripHtmlToText(editorEl.innerHTML)) ? sanitizeRichHtml(editorEl.innerHTML) : '';
       const mergeInto = document.getElementById(`v-merge-${wEnc}`).value.trim().toLowerCase();
@@ -1028,7 +1128,7 @@
       }
 
       container.innerHTML = filtered.slice(0, 200).map(e => {
-        const wEnc = encodeURIComponent(e.word);
+        const wEnc = encodeURIComponent(e.word).replace(/'/g, '%27');
         const wEsc = escapeHtml(e.word);
         const wJs = wEsc.replace(/'/g, "\\'");
         const isHidden = Boolean(e.meta.hidden);
@@ -1049,13 +1149,14 @@
             <span class="vocab-count">出現 ${e.totalCount} 題</span>
           </div>
           ${e.mergedFrom.length ? `<div class="vocab-merged">🔗 已合併詞形：${escapeHtml(e.mergedFrom.join(', '))}</div>` : ''}
-          ${safeMeaningHtml ? `<div class="vocab-meaning"><div class="ans-rich-content">${safeMeaningHtml}</div></div>` : ''}
+          ${safeMeaningHtml ? `<div id="v-note-${wEnc}" class="vocab-meaning hidden"><div class="ans-rich-content">${safeMeaningHtml}</div></div>` : ''}
           <div class="card-actions" style="margin-top:8px;">
+            ${safeMeaningHtml ? `<button class="btn btn-outline btn-sm" onclick="toggleVocabNote('${wEnc}')">👁️ 顯示 / 隱藏筆記</button>` : ''}
             <button class="btn btn-outline btn-sm" onclick="lookupVocabInQuiz('${wJs}', '${escapeHtml(mergedStr).replace(/'/g, "\\'")}')">🔍 查考題</button>
             <button class="btn btn-sm ${isStarred ? 'btn-star' : 'btn-outline'}" onclick="toggleVocabFlag('${wJs}', 'starred')">${isStarred ? '⭐ 已標記' : '☆ 常錯'}</button>
             <button class="btn btn-sm ${isHidden ? 'btn-outline' : 'btn-done'}" onclick="toggleVocabFlag('${wJs}', 'hidden')">${isHidden ? '↩️ 取消隱藏' : '✅ 已熟隱藏'}</button>
             <button class="btn btn-outline btn-sm" onclick="adjustVocabCount('${wJs}', 1)">＋1</button>
-            <button class="btn btn-outline btn-sm" onclick="openVocabEdit('${wJs}')">✏️ 筆記 / 合併</button>
+            <button class="btn btn-outline btn-sm" onclick="openVocabEdit('${wJs}')">${isEditing ? '收合編輯' : '✏️ 筆記 / 合併'}</button>
           </div>
           ${isEditing ? `
           <div class="vocab-edit-box">
@@ -1083,7 +1184,7 @@
       }).join('');
 
       if (editingVocabWord) {
-        const wEnc = encodeURIComponent(editingVocabWord);
+        const wEnc = encodeURIComponent(editingVocabWord).replace(/'/g, '%27');
         const editorEl = document.getElementById(`v-meaning-${wEnc}`);
         if (editorEl && editorEl.dataset.boundRich !== '1') {
           const rawMeaning = (vocabMeta[editingVocabWord] && vocabMeta[editingVocabWord].meaning) || '';
