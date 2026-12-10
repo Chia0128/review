@@ -75,12 +75,12 @@
     .vocab-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
     .vocab-word { font-size: 1.15rem; font-weight: 700; color: #0f172a; }
     .vocab-count { background: #eff6ff; color: #1d4ed8; font-weight: 700; font-size: 0.85rem; padding: 3px 10px; border-radius: 999px; border: 1px solid #bfdbfe; }
-    .vocab-meaning { margin-top: 6px; font-size: 0.92rem; color: #334155; background: #f8fafc; padding: 6px 10px; border-radius: 6px; border-left: 3px solid var(--primary); white-space: pre-wrap; }
+    .vocab-meaning { margin-top: 6px; font-size: 0.92rem; color: #334155; background: #f8fafc; padding: 8px 10px; border-radius: 6px; border-left: 3px solid var(--primary); }
     .vocab-merged { margin-top: 4px; font-size: 0.78rem; color: var(--muted); }
     .vocab-edit-box { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); display: flex; flex-direction: column; gap: 8px; }
     .vocab-edit-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
-    /* 答案顏色、底線、複製格式與階層工具列樣式 */
+    /* 富文本顏色、底線、複製格式與階層工具列樣式（考古題與單字本共用） */
     .editor-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; background: #f8fafc; border: 1px solid var(--border); border-bottom: none; border-radius: 6px 6px 0 0; padding: 6px 8px; }
     .tool-btn { background: #fff; border: 1px solid var(--border); border-radius: 4px; padding: 4px 8px; font-size: 0.82rem; cursor: pointer; color: var(--text); font-weight: 600; line-height: 1.2; }
     .tool-btn:hover { background: #e2e8f0; }
@@ -89,6 +89,7 @@
     .color-dot { width: 20px; height: 20px; border-radius: 50%; border: 1px solid rgba(0,0,0,0.2); cursor: pointer; padding: 0; }
     .tool-divider { width: 1px; height: 18px; background: var(--border); margin: 0 2px; }
     .rich-editor { width: 100%; min-height: 120px; max-height: 360px; overflow-y: auto; padding: 10px; border: 1px solid var(--border); border-radius: 0 0 6px 6px; font-size: 0.95rem; background: #fff; outline: none; white-space: pre-wrap; word-break: break-word; }
+    .rich-editor.vocab-rich-editor { min-height: 84px; max-height: 240px; }
     .rich-editor:focus { border-color: var(--primary); }
     .rich-editor:empty:before { content: attr(data-placeholder); color: #94a3b8; pointer-events: none; }
   </style>
@@ -168,22 +169,7 @@
           </div>
           <div class="form-group">
             <label>擬答 / 因果鏈 / 筆記文字</label>
-            <div class="editor-toolbar">
-              <button type="button" class="color-dot" style="background:#1e293b;" title="預設黑" onmousedown="event.preventDefault(); execFormat('foreColor', '#1e293b')"></button>
-              <button type="button" class="color-dot" style="background:#dc2626;" title="重點紅" onmousedown="event.preventDefault(); execFormat('foreColor', '#dc2626')"></button>
-              <button type="button" class="color-dot" style="background:#2563eb;" title="推導藍" onmousedown="event.preventDefault(); execFormat('foreColor', '#2563eb')"></button>
-              <button type="button" class="color-dot" style="background:#059669;" title="補充綠" onmousedown="event.preventDefault(); execFormat('foreColor', '#059669')"></button>
-              <button type="button" class="color-dot" style="background:#d97706;" title="警示橘" onmousedown="event.preventDefault(); execFormat('foreColor', '#d97706')"></button>
-              <div class="tool-divider"></div>
-              <button type="button" class="tool-btn" title="粗體" onmousedown="event.preventDefault(); execFormat('bold')">B</button>
-              <button type="button" class="tool-btn" style="text-decoration:underline;" title="底線" onmousedown="event.preventDefault(); execFormat('underline')">U</button>
-              <button type="button" class="tool-btn" id="formatPainterBtn" title="先選取已設定好顏色/粗體/底線的文字，點一下單次複製、連點兩下連續複製" onmousedown="event.preventDefault(); copyTextFormat()">🖌️ 複製格式</button>
-              <div class="tool-divider"></div>
-              <button type="button" class="tool-btn" title="編號階層" onmousedown="event.preventDefault(); execFormat('insertOrderedList')">1. 編號</button>
-              <button type="button" class="tool-btn" title="項目符號" onmousedown="event.preventDefault(); execFormat('insertUnorderedList')">• 項目</button>
-              <button type="button" class="tool-btn" title="增加縮排（下一層）" onmousedown="event.preventDefault(); execFormat('indent')">⇥ 縮排</button>
-              <button type="button" class="tool-btn" title="減少縮排（上一層）" onmousedown="event.preventDefault(); execFormat('outdent')">⇤ 凸排</button>
-            </div>
+            <div id="quizToolbarWrap"></div>
             <div id="answerEditor" class="rich-editor" contenteditable="true" data-placeholder="輸入關鍵字、法條重點或因果推導階層..."></div>
           </div>
           <div class="form-group">
@@ -247,8 +233,9 @@
             </div>
           </div>
           <div class="form-group">
-            <label>中文解釋 / 記憶筆記（選填）</label>
-            <input type="text" id="newVocabMeaning" placeholder="例如：將 A 與 B 聯想在一起" />
+            <label>中文解釋 / 記憶筆記（支援顏色、底線、複製格式與階層）</label>
+            <div id="newVocabToolbarWrap"></div>
+            <div id="newVocabMeaningEditor" class="rich-editor vocab-rich-editor" contenteditable="true" data-placeholder="例如：將 A 與 B 聯想在一起（可設定重點紅字、底線或分點階層）"></div>
           </div>
           <div style="display:flex; gap:8px; justify-content:flex-end;">
             <button class="btn btn-outline" onclick="toggleVocabAddForm(false)">取消</button>
@@ -294,6 +281,41 @@
       'the','and','that','have','for','not','with','you','this','but','his','from','they','say','her','she','will','one','all','would','there','their','what','out','about','who','get','which','when','make','can','like','time','just','him','know','take','into','year','your','good','some','could','them','see','other','than','then','now','look','only','come','its','over','think','also','back','after','use','two','how','our','work','first','well','way','even','new','want','because','any','these','give','day','most','are','was','were','been','being','has','had','does','did','doing','very','much','more','many','such','each','both','few','own','same','too','should','must','may','might','shall','where','why','while','during','before','through','between','under','above','below','around','among','against','without','within','along','across','behind','beyond','upon','since','until','unless','though','although','however','therefore','thus','hence','yet','still','already','always','never','often','sometimes','usually','really','almost','enough','quite','rather','here','again','once','ever','else','something','anything','nothing','everything','someone','anyone','everyone','people','passage','following','according','paragraph','author','meaning','closest','inferred','best','true','false','correct','incorrect','question','answer','word','words','can\'t','don\'t','didn\'t','aren\'t','isn\'t','wasn\'t','weren\'t','won\'t','they\'re','they\'ve','it\'s','that\'s','what\'s','there\'s'
     ]);
 
+    // 產生通用的富文本工具列 HTML（支援多個編輯器共用）
+    function buildToolbarHtml(targetEditorId) {
+      return `
+        <div class="editor-toolbar">
+          <button type="button" class="color-dot" style="background:#1e293b;" title="預設黑" onmousedown="event.preventDefault(); execFormatOn('${targetEditorId}', 'foreColor', '#1e293b')"></button>
+          <button type="button" class="color-dot" style="background:#dc2626;" title="重點紅" onmousedown="event.preventDefault(); execFormatOn('${targetEditorId}', 'foreColor', '#dc2626')"></button>
+          <button type="button" class="color-dot" style="background:#2563eb;" title="推導藍" onmousedown="event.preventDefault(); execFormatOn('${targetEditorId}', 'foreColor', '#2563eb')"></button>
+          <button type="button" class="color-dot" style="background:#059669;" title="補充綠" onmousedown="event.preventDefault(); execFormatOn('${targetEditorId}', 'foreColor', '#059669')"></button>
+          <button type="button" class="color-dot" style="background:#d97706;" title="警示橘" onmousedown="event.preventDefault(); execFormatOn('${targetEditorId}', 'foreColor', '#d97706')"></button>
+          <div class="tool-divider"></div>
+          <button type="button" class="tool-btn" title="粗體" onmousedown="event.preventDefault(); execFormatOn('${targetEditorId}', 'bold')">B</button>
+          <button type="button" class="tool-btn" style="text-decoration:underline;" title="底線" onmousedown="event.preventDefault(); execFormatOn('${targetEditorId}', 'underline')">U</button>
+          <button type="button" class="tool-btn painter-btn" title="先選取已設定好顏色/粗體/底線的文字，點一下單次複製、連點兩下連續複製" onmousedown="event.preventDefault(); copyTextFormat()">🖌️ 複製格式</button>
+          <div class="tool-divider"></div>
+          <button type="button" class="tool-btn" title="編號階層" onmousedown="event.preventDefault(); execFormatOn('${targetEditorId}', 'insertOrderedList')">1. 編號</button>
+          <button type="button" class="tool-btn" title="項目符號" onmousedown="event.preventDefault(); execFormatOn('${targetEditorId}', 'insertUnorderedList')">• 項目</button>
+          <button type="button" class="tool-btn" title="增加縮排（下一層）" onmousedown="event.preventDefault(); execFormatOn('${targetEditorId}', 'indent')">⇥ 縮排</button>
+          <button type="button" class="tool-btn" title="減少縮排（上一層）" onmousedown="event.preventDefault(); execFormatOn('${targetEditorId}', 'outdent')">⇤ 凸排</button>
+        </div>
+      `;
+    }
+
+    // 綁定富文本編輯器的貼上純文字與複製格式刷事件
+    function bindRichEditorEvents(editor) {
+      if (!editor || editor.dataset.boundRich === '1') return;
+      editor.dataset.boundRich = '1';
+      editor.addEventListener('paste', (e) => {
+        e.preventDefault();
+        const text = (e.clipboardData || window.clipboardData).getData('text/plain');
+        document.execCommand('insertText', false, text);
+      });
+      editor.addEventListener('mouseup', () => applyCopiedFormat(editor));
+      editor.addEventListener('touchend', () => setTimeout(() => applyCopiedFormat(editor), 60));
+    }
+
     function switchMainTab(tab) {
       const isQuiz = tab === 'quiz';
       document.getElementById('quizSection').classList.toggle('hidden', !isQuiz);
@@ -304,31 +326,33 @@
       if (!isQuiz) renderVocabList();
     }
 
-    // 執行富文本格式指令（顏色、粗體、底線、階層清單、縮排）
-    function execFormat(cmd, value = null) {
-      const editor = document.getElementById('answerEditor');
+    // 執行富文本格式指令（支援指定任意編輯器）
+    function execFormatOn(editorId, cmd, value = null) {
+      const editor = document.getElementById(editorId);
+      if (!editor) return;
       editor.focus();
       document.execCommand(cmd, false, value);
+    }
+
+    function updateAllPainterButtons(stateClass, labelText) {
+      document.querySelectorAll('.painter-btn').forEach(btn => {
+        btn.classList.remove('active', 'locked');
+        if (stateClass) btn.classList.add(stateClass);
+        btn.innerText = labelText;
+      });
     }
 
     function resetFormatPainter() {
       copiedFormat = null;
       formatPainterMode = null;
-      const btn = document.getElementById('formatPainterBtn');
-      if (btn) {
-        btn.classList.remove('active', 'locked');
-        btn.innerText = '🖌️ 複製格式';
-      }
+      updateAllPainterButtons('', '🖌️ 複製格式');
     }
 
     function copyTextFormat() {
       const now = Date.now();
-      const btn = document.getElementById('formatPainterBtn');
       if (copiedFormat && formatPainterMode === 'single' && (now - lastPainterClickTime) < 450) {
         formatPainterMode = 'locked';
-        btn.classList.remove('active');
-        btn.classList.add('locked');
-        btn.innerText = '🔒 連續複製中 (點此結束)';
+        updateAllPainterButtons('locked', '🔒 連續複製中 (點此結束)');
         return;
       }
       if (copiedFormat) {
@@ -350,15 +374,13 @@
       };
       formatPainterMode = 'single';
       lastPainterClickTime = now;
-      btn.classList.add('active');
-      btn.innerText = '🖌️ 請反白目標文字...';
+      updateAllPainterButtons('active', '🖌️ 請反白目標文字...');
     }
 
-    function applyCopiedFormat() {
-      if (!copiedFormat) return;
+    function applyCopiedFormat(editor) {
+      if (!copiedFormat || !editor) return;
       const sel = window.getSelection();
       if (!sel.rangeCount || sel.isCollapsed) return;
-      const editor = document.getElementById('answerEditor');
       if (!editor.contains(sel.anchorNode)) return;
       document.execCommand('foreColor', false, copiedFormat.color);
       if (document.queryCommandState('bold') !== copiedFormat.bold) document.execCommand('bold', false, null);
@@ -371,16 +393,10 @@
     });
 
     document.addEventListener('DOMContentLoaded', () => {
-      const editor = document.getElementById('answerEditor');
-      if (editor) {
-        editor.addEventListener('paste', (e) => {
-          e.preventDefault();
-          const text = (e.clipboardData || window.clipboardData).getData('text/plain');
-          document.execCommand('insertText', false, text);
-        });
-        editor.addEventListener('mouseup', applyCopiedFormat);
-        editor.addEventListener('touchend', () => setTimeout(applyCopiedFormat, 60));
-      }
+      document.getElementById('quizToolbarWrap').innerHTML = buildToolbarHtml('answerEditor');
+      document.getElementById('newVocabToolbarWrap').innerHTML = buildToolbarHtml('newVocabMeaningEditor');
+      bindRichEditorEvents(document.getElementById('answerEditor'));
+      bindRichEditorEvents(document.getElementById('newVocabMeaningEditor'));
     });
 
     function sanitizeRichHtml(html) {
@@ -861,15 +877,13 @@
       // 再加入手動補記的單字或片語（若尚未在列表中）
       Object.entries(vocabMeta).forEach(([w, meta]) => {
         if (meta.mergeInto && meta.mergeInto.toLowerCase().trim() !== w) return;
-        if (!finalMap[w] && (meta.manual || meta.meaning || meta.starred || meta.manualCount)) {
+        if (!finalMap[w] && (meta.manual || stripHtmlToText(meta.meaning || '') || meta.starred || meta.manualCount)) {
           const entry = ensureEntry(w);
-          // 若是片語（含空白），順便算一下在英文題目中出現幾次
+          // 若是片語（含空白），計算在幾道英文題目中出現過（一題最多算 1 次）
           if (w.includes(' ')) {
             let phraseCnt = 0;
             englishItems.forEach(item => {
-              const q = (item.question || '').toLowerCase();
-              let idx = q.indexOf(w);
-              while (idx !== -1) { phraseCnt++; idx = q.indexOf(w, idx + w.length); }
+              if ((item.question || '').toLowerCase().includes(w)) phraseCnt++;
             });
             entry.autoCount = phraseCnt;
           }
@@ -886,26 +900,32 @@
       const panel = document.getElementById('vocabAddPanel');
       if (forceShow === undefined) panel.classList.toggle('active');
       else panel.classList.toggle('active', forceShow);
+      resetFormatPainter();
+      if (!panel.classList.contains('active')) {
+        document.getElementById('newVocabMeaningEditor').innerHTML = '';
+      }
     }
 
     async function addManualVocab() {
       const word = document.getElementById('newVocabWord').value.trim().toLowerCase();
       const addCnt = Math.max(1, parseInt(document.getElementById('newVocabCount').value, 10) || 1);
-      const meaning = document.getElementById('newVocabMeaning').value.trim();
+      const meaningEditor = document.getElementById('newVocabMeaningEditor');
+      const meaningHtml = stripHtmlToText(meaningEditor.innerHTML) ? sanitizeRichHtml(meaningEditor.innerHTML) : '';
       if (!word) return alert('請輸入英文單字或片語！');
 
       if (!vocabMeta[word]) {
-        vocabMeta[word] = { meaning, starred: false, hidden: false, mergeInto: '', manual: true, manualCount: addCnt };
+        vocabMeta[word] = { meaning: meaningHtml, starred: false, hidden: false, mergeInto: '', manual: true, manualCount: addCnt };
       } else {
         vocabMeta[word].manual = true;
         vocabMeta[word].manualCount = (Number(vocabMeta[word].manualCount) || 0) + addCnt;
-        if (meaning) vocabMeta[word].meaning = meaning;
+        if (meaningHtml) vocabMeta[word].meaning = meaningHtml;
         vocabMeta[word].hidden = false;
       }
 
       document.getElementById('newVocabWord').value = '';
       document.getElementById('newVocabCount').value = '1';
-      document.getElementById('newVocabMeaning').value = '';
+      meaningEditor.innerHTML = '';
+      resetFormatPainter();
       toggleVocabAddForm(false);
       renderVocabList();
       await pushVocabToCloud();
@@ -926,18 +946,31 @@
     }
 
     function openVocabEdit(word) {
+      resetFormatPainter();
       editingVocabWord = (editingVocabWord === word) ? null : word;
       renderVocabList();
+      if (editingVocabWord) {
+        const wEnc = encodeURIComponent(editingVocabWord);
+        const editorEl = document.getElementById(`v-meaning-${wEnc}`);
+        if (editorEl) {
+          const rawMeaning = (vocabMeta[editingVocabWord] && vocabMeta[editingVocabWord].meaning) || '';
+          editorEl.innerHTML = rawMeaning ? sanitizeRichHtml(rawMeaning) : '';
+          bindRichEditorEvents(editorEl);
+        }
+      }
     }
 
     async function saveVocabEdit(word) {
-      const meaning = document.getElementById(`v-meaning-${encodeURIComponent(word)}`).value.trim();
-      const mergeInto = document.getElementById(`v-merge-${encodeURIComponent(word)}`).value.trim().toLowerCase();
+      const wEnc = encodeURIComponent(word);
+      const editorEl = document.getElementById(`v-meaning-${wEnc}`);
+      const meaning = (editorEl && stripHtmlToText(editorEl.innerHTML)) ? sanitizeRichHtml(editorEl.innerHTML) : '';
+      const mergeInto = document.getElementById(`v-merge-${wEnc}`).value.trim().toLowerCase();
       if (mergeInto === word) return alert('不能合併到自己喔！');
       if (!vocabMeta[word]) vocabMeta[word] = { meaning: '', starred: false, hidden: false, mergeInto: '', manual: false, manualCount: 0 };
       vocabMeta[word].meaning = meaning;
       vocabMeta[word].mergeInto = mergeInto;
       editingVocabWord = null;
+      resetFormatPainter();
       renderVocabList();
       await pushVocabToCloud();
     }
@@ -946,6 +979,7 @@
       if (!confirm(`確定要刪除手動補記的「${word}」嗎？`)) return;
       delete vocabMeta[word];
       editingVocabWord = null;
+      resetFormatPainter();
       renderVocabList();
       await pushVocabToCloud();
     }
@@ -984,7 +1018,8 @@
           (status === 'HIDDEN' && isHidden);
         if (!matchStatus) return false;
         if (!keyword) return true;
-        return e.word.includes(keyword) || (e.meta.meaning || '').toLowerCase().includes(keyword) || e.mergedFrom.some(m => m.includes(keyword));
+        const plainMeaning = stripHtmlToText(e.meta.meaning || '').toLowerCase();
+        return e.word.includes(keyword) || plainMeaning.includes(keyword) || e.mergedFrom.some(m => m.includes(keyword));
       });
 
       if (filtered.length === 0) {
@@ -995,11 +1030,13 @@
       container.innerHTML = filtered.slice(0, 200).map(e => {
         const wEnc = encodeURIComponent(e.word);
         const wEsc = escapeHtml(e.word);
+        const wJs = wEsc.replace(/'/g, "\\'");
         const isHidden = Boolean(e.meta.hidden);
         const isStarred = Boolean(e.meta.starred);
         const isManual = Boolean(e.meta.manual);
         const isEditing = editingVocabWord === e.word;
         const mergedStr = e.mergedFrom.join(',');
+        const safeMeaningHtml = e.meta.meaning ? sanitizeRichHtml(e.meta.meaning) : '';
         return `
         <div class="vocab-card ${isHidden ? 'is-hidden-item' : ''}">
           <div class="vocab-top">
@@ -1009,22 +1046,23 @@
               ${isManual ? '<span class="badge manual-tag">手動</span>' : ''}
               ${isHidden ? '<span class="badge done-tag">已熟</span>' : ''}
             </div>
-            <span class="vocab-count">出現 ${e.totalCount} 次</span>
+            <span class="vocab-count">出現 ${e.totalCount} 題</span>
           </div>
           ${e.mergedFrom.length ? `<div class="vocab-merged">🔗 已合併詞形：${escapeHtml(e.mergedFrom.join(', '))}</div>` : ''}
-          ${e.meta.meaning ? `<div class="vocab-meaning">${escapeHtml(e.meta.meaning)}</div>` : ''}
+          ${safeMeaningHtml ? `<div class="vocab-meaning"><div class="ans-rich-content">${safeMeaningHtml}</div></div>` : ''}
           <div class="card-actions" style="margin-top:8px;">
-            <button class="btn btn-outline btn-sm" onclick="lookupVocabInQuiz('${wEsc.replace(/'/g, "\\'")}', '${escapeHtml(mergedStr).replace(/'/g, "\\'")}')">🔍 查考題</button>
-            <button class="btn btn-sm ${isStarred ? 'btn-star' : 'btn-outline'}" onclick="toggleVocabFlag('${wEsc.replace(/'/g, "\\'")}', 'starred')">${isStarred ? '⭐ 已標記' : '☆ 常錯'}</button>
-            <button class="btn btn-sm ${isHidden ? 'btn-outline' : 'btn-done'}" onclick="toggleVocabFlag('${wEsc.replace(/'/g, "\\'")}', 'hidden')">${isHidden ? '↩️ 取消隱藏' : '✅ 已熟隱藏'}</button>
-            <button class="btn btn-outline btn-sm" onclick="adjustVocabCount('${wEsc.replace(/'/g, "\\'")}', 1)">＋1</button>
-            <button class="btn btn-outline btn-sm" onclick="openVocabEdit('${wEsc.replace(/'/g, "\\'")}')">✏️ 筆記 / 合併</button>
+            <button class="btn btn-outline btn-sm" onclick="lookupVocabInQuiz('${wJs}', '${escapeHtml(mergedStr).replace(/'/g, "\\'")}')">🔍 查考題</button>
+            <button class="btn btn-sm ${isStarred ? 'btn-star' : 'btn-outline'}" onclick="toggleVocabFlag('${wJs}', 'starred')">${isStarred ? '⭐ 已標記' : '☆ 常錯'}</button>
+            <button class="btn btn-sm ${isHidden ? 'btn-outline' : 'btn-done'}" onclick="toggleVocabFlag('${wJs}', 'hidden')">${isHidden ? '↩️ 取消隱藏' : '✅ 已熟隱藏'}</button>
+            <button class="btn btn-outline btn-sm" onclick="adjustVocabCount('${wJs}', 1)">＋1</button>
+            <button class="btn btn-outline btn-sm" onclick="openVocabEdit('${wJs}')">✏️ 筆記 / 合併</button>
           </div>
           ${isEditing ? `
           <div class="vocab-edit-box">
             <div>
               <label>中文解釋 / 記憶筆記</label>
-              <input type="text" id="v-meaning-${wEnc}" value="${escapeHtml(e.meta.meaning || '')}" placeholder="輸入中文意思、詞性或同義字..." />
+              ${buildToolbarHtml(`v-meaning-${wEnc}`)}
+              <div id="v-meaning-${wEnc}" class="rich-editor vocab-rich-editor" contenteditable="true" data-placeholder="輸入中文意思、詞性、同義字或階層整理..."></div>
             </div>
             <div>
               <label>🔗 合併至原形（選填，例如把 froze 填寫 freeze 即可合併計算）</label>
@@ -1032,17 +1070,27 @@
             </div>
             <div class="vocab-edit-row" style="justify-content:space-between;">
               <div style="display:flex; gap:6px;">
-                <button class="btn btn-outline btn-sm" onclick="adjustVocabCount('${wEsc.replace(/'/g, "\\'")}', -1)">次數 -1</button>
-                ${isManual ? `<button class="btn btn-danger btn-sm" onclick="deleteManualVocab('${wEsc.replace(/'/g, "\\'")}')">刪除</button>` : ''}
+                <button class="btn btn-outline btn-sm" onclick="adjustVocabCount('${wJs}', -1)">次數 -1</button>
+                ${isManual ? `<button class="btn btn-danger btn-sm" onclick="deleteManualVocab('${wJs}')">刪除</button>` : ''}
               </div>
               <div style="display:flex; gap:6px;">
                 <button class="btn btn-outline btn-sm" onclick="openVocabEdit(null)">取消</button>
-                <button class="btn btn-sm" onclick="saveVocabEdit('${wEsc.replace(/'/g, "\\'")}')">儲存設定</button>
+                <button class="btn btn-sm" onclick="saveVocabEdit('${wJs}')">儲存設定</button>
               </div>
             </div>
           </div>` : ''}
         </div>`;
       }).join('');
+
+      if (editingVocabWord) {
+        const wEnc = encodeURIComponent(editingVocabWord);
+        const editorEl = document.getElementById(`v-meaning-${wEnc}`);
+        if (editorEl && editorEl.dataset.boundRich !== '1') {
+          const rawMeaning = (vocabMeta[editingVocabWord] && vocabMeta[editingVocabWord].meaning) || '';
+          editorEl.innerHTML = rawMeaning ? sanitizeRichHtml(rawMeaning) : '';
+          bindRichEditorEvents(editorEl);
+        }
+      }
     }
 
     function escapeHtml(str) {
