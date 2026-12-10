@@ -268,7 +268,7 @@
     let config = JSON.parse(localStorage.getItem(CFG_KEY) || 'null');
     let items = [];
     let currentFileSha = null;
-    let vocabMeta = {}; // { "word": { meaning, starred, hidden, mergeInto, manual, manualCount } }
+    let vocabMeta = {}; // { "word": { meaning, starred, hidden, mergeInto, manual, manualCount, ignored } }
     let vocabFileSha = null;
     let editingQuizId = null;
     let inlineImageBase64 = '';
@@ -943,20 +943,8 @@
     // ==================== 單字頻率本邏輯 ====================
     function buildVocabEntries() {
       const englishItems = items.filter(i => i.category === '英文');
-      const rawMap = {};
+      const finalMap = {}; // word -> { word, autoCount, manualCount, mergedFrom: [], meta }
 
-      // 1. 掃描英文題目與選項（同一題內重複出現只算 1 次，計算「出現題數」）
-      englishItems.forEach(item => {
-        const matches = (item.question || '').toLowerCase().match(/[a-z]+(?:'[a-z]+)*/g) || [];
-        const uniqueWordsInQuestion = new Set(matches);
-        uniqueWordsInQuestion.forEach(w => {
-          if (w.length <= 2 || STOP_WORDS.has(w)) return;
-          rawMap[w] = (rawMap[w] || 0) + 1;
-        });
-      });
-
-      // 2. 合併詞形與整合手動補記單字／片語
-      const finalMap = {};
       const ensureEntry = (w) => {
         if (!finalMap[w]) {
           finalMap[w] = {
@@ -970,29 +958,47 @@
         return finalMap[w];
       };
 
-      Object.entries(rawMap).forEach(([w, cnt]) => {
+      const resolveTargetWord = (w) => {
         const target = (vocabMeta[w] && vocabMeta[w].mergeInto) ? vocabMeta[w].mergeInto.toLowerCase().trim() : '';
         if (target && target !== w) {
-          const entry = ensureEntry(target);
-          entry.autoCount += cnt;
-          if (!entry.mergedFrom.includes(w)) entry.mergedFrom.push(w);
-        } else {
-          const entry = ensureEntry(w);
-          entry.autoCount += cnt;
+          return { canonical: target, mergedFromWord: w };
         }
+        return { canonical: w, mergedFromWord: null };
+      };
+
+      // 1. 逐題掃描英文題目與選項：先依合併規則歸戶，再對該題去重（同一題出現合併字群只算 1 次）
+      englishItems.forEach(item => {
+        const matches = (item.question || '').toLowerCase().match(/[a-z]+(?:'[a-z]+)*/g) || [];
+        const uniqueCanonicalsInQuestion = new Set();
+
+        matches.forEach(w => {
+          if (w.length <= 2 || STOP_WORDS.has(w)) return;
+          const { canonical, mergedFromWord } = resolveTargetWord(w);
+          const entry = ensureEntry(canonical);
+          if (mergedFromWord && !entry.mergedFrom.includes(mergedFromWord)) {
+            entry.mergedFrom.push(mergedFromWord);
+          }
+          uniqueCanonicalsInQuestion.add(canonical);
+        });
+
+        uniqueCanonicalsInQuestion.forEach(canonical => {
+          ensureEntry(canonical).autoCount += 1;
+        });
       });
 
+      // 2. 補齊手動補記單字／片語與純設定中繼資料的詞條
       Object.entries(vocabMeta).forEach(([w, meta]) => {
-        if (meta.mergeInto && meta.mergeInto.toLowerCase().trim() !== w) return;
-        if (!finalMap[w] && (meta.manual || stripHtmlToText(meta.meaning || '') || meta.starred || meta.manualCount)) {
-          const entry = ensureEntry(w);
-          if (w.includes(' ')) {
-            let phraseCnt = 0;
-            englishItems.forEach(item => {
-              if ((item.question || '').toLowerCase().includes(w)) phraseCnt++;
-            });
-            entry.autoCount = phraseCnt;
-          }
+        const { canonical, mergedFromWord } = resolveTargetWord(w);
+        const entry = ensureEntry(canonical);
+        if (mergedFromWord && !entry.mergedFrom.includes(mergedFromWord)) {
+          entry.mergedFrom.push(mergedFromWord);
+        }
+        if (!mergedFromWord && w.includes(' ')) {
+          let phraseCnt = 0;
+          englishItems.forEach(item => {
+            if ((item.question || '').toLowerCase().includes(w)) phraseCnt++;
+          });
+          entry.autoCount = phraseCnt;
         }
       });
 
@@ -1020,12 +1026,13 @@
       if (!word) return alert('請輸入英文單字或片語！');
 
       if (!vocabMeta[word]) {
-        vocabMeta[word] = { meaning: meaningHtml, starred: false, hidden: false, mergeInto: '', manual: true, manualCount: addCnt };
+        vocabMeta[word] = { meaning: meaningHtml, starred: false, hidden: false, mergeInto: '', manual: true, manualCount: addCnt, ignored: false };
       } else {
         vocabMeta[word].manual = true;
         vocabMeta[word].manualCount = (Number(vocabMeta[word].manualCount) || 0) + addCnt;
         if (meaningHtml) vocabMeta[word].meaning = meaningHtml;
         vocabMeta[word].hidden = false;
+        vocabMeta[word].ignored = false;
       }
 
       document.getElementById('newVocabWord').value = '';
@@ -1038,14 +1045,14 @@
     }
 
     async function toggleVocabFlag(word, flag) {
-      if (!vocabMeta[word]) vocabMeta[word] = { meaning: '', starred: false, hidden: false, mergeInto: '', manual: false, manualCount: 0 };
+      if (!vocabMeta[word]) vocabMeta[word] = { meaning: '', starred: false, hidden: false, mergeInto: '', manual: false, manualCount: 0, ignored: false };
       vocabMeta[word][flag] = !vocabMeta[word][flag];
       renderVocabList();
       await pushVocabToCloud();
     }
 
     async function adjustVocabCount(word, delta) {
-      if (!vocabMeta[word]) vocabMeta[word] = { meaning: '', starred: false, hidden: false, mergeInto: '', manual: false, manualCount: 0 };
+      if (!vocabMeta[word]) vocabMeta[word] = { meaning: '', starred: false, hidden: false, mergeInto: '', manual: false, manualCount: 0, ignored: false };
       vocabMeta[word].manualCount = (Number(vocabMeta[word].manualCount) || 0) + delta;
       renderVocabList();
       await pushVocabToCloud();
@@ -1068,7 +1075,7 @@
       const meaning = (editorEl && stripHtmlToText(editorEl.innerHTML)) ? sanitizeRichHtml(editorEl.innerHTML) : '';
       const mergeInto = document.getElementById(`v-merge-${wEnc}`).value.trim().toLowerCase();
       if (mergeInto === word) return alert('不能合併到自己喔！');
-      if (!vocabMeta[word]) vocabMeta[word] = { meaning: '', starred: false, hidden: false, mergeInto: '', manual: false, manualCount: 0 };
+      if (!vocabMeta[word]) vocabMeta[word] = { meaning: '', starred: false, hidden: false, mergeInto: '', manual: false, manualCount: 0, ignored: false };
       vocabMeta[word].meaning = meaning;
       vocabMeta[word].mergeInto = mergeInto;
       editingVocabWord = null;
@@ -1114,7 +1121,7 @@
       vocabDisplayLimit += 300;
       renderVocabList();
     }
-    
+
     function renderVocabList() {
       const allEntries = buildVocabEntries();
       const keyword = (document.getElementById('vocabSearchInput')?.value || '').toLowerCase().trim();
@@ -1227,7 +1234,7 @@
           </div>
         `;
       }
-      
+
       if (editingVocabWord) {
         const wEnc = encodeURIComponent(editingVocabWord).replace(/'/g, '%27');
         const editorEl = document.getElementById(`v-meaning-${wEnc}`);
