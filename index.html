@@ -1125,7 +1125,6 @@
         } else {
           if (isIgnored) return false;
           const isHidden = Boolean(e.meta.hidden);
-          const isIgnored = Boolean(e.meta.ignored);
           const isStarred = Boolean(e.meta.starred);
           const isManual = Boolean(e.meta.manual);
           const matchStatus = status === 'ALL' ||
@@ -1150,6 +1149,7 @@
         const wEsc = escapeHtml(e.word);
         const wJs = wEsc.replace(/'/g, "\\'");
         const isHidden = Boolean(e.meta.hidden);
+        const isIgnored = Boolean(e.meta.ignored);
         const isStarred = Boolean(e.meta.starred);
         const isManual = Boolean(e.meta.manual);
         const isEditing = editingVocabWord === e.word;
