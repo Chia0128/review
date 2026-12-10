@@ -820,10 +820,11 @@
       const englishItems = items.filter(i => i.category === '英文');
       const rawMap = {}; // word -> { autoCount }
 
-      // 1. 掃描英文題目與選項（不掃詳解）
+      // 1. 掃描英文題目與選項（同一題內重複出現只算 1 次，計算「出現題數」）
       englishItems.forEach(item => {
         const matches = (item.question || '').toLowerCase().match(/[a-z]+(?:'[a-z]+)*/g) || [];
-        matches.forEach(w => {
+        const uniqueWordsInQuestion = new Set(matches);
+        uniqueWordsInQuestion.forEach(w => {
           if (w.length <= 2 || STOP_WORDS.has(w)) return;
           rawMap[w] = (rawMap[w] || 0) + 1;
         });
