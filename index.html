@@ -250,6 +250,7 @@
             <option value="STARRED">⭐ 常錯</option>
             <option value="MANUAL">🟣 補記</option>
             <option value="HIDDEN">✅ 隱藏</option>
+            <option value="IGNORED">🗑️ 永久排除</option>
             <option value="ALL">顯示全部</option>
           </select>
         </div>
@@ -1111,20 +1112,29 @@
       const summaryEl = document.getElementById('vocabSummary');
       if (!container) return;
 
-      const starCnt = allEntries.filter(e => e.meta.starred).length;
-      const hidCnt = allEntries.filter(e => e.meta.hidden).length;
-      summaryEl.innerText = `共 ${allEntries.length} 字｜⭐ 常錯 ${starCnt}｜✅ 已熟 ${hidCnt}`;
+      const activeEntries = allEntries.filter(e => !e.meta.ignored);
+      const ignoredCnt = allEntries.length - activeEntries.length;
+      const starCnt = activeEntries.filter(e => e.meta.starred).length;
+      const hidCnt = activeEntries.filter(e => e.meta.hidden).length;
+      summaryEl.innerText = `共 ${activeEntries.length} 字｜⭐ 常錯 ${starCnt}｜✅ 隱藏 ${hidCnt}｜🗑️ 排除 ${ignoredCnt}`;
 
       const filtered = allEntries.filter(e => {
-        const isHidden = Boolean(e.meta.hidden);
-        const isStarred = Boolean(e.meta.starred);
-        const isManual = Boolean(e.meta.manual);
-        const matchStatus = status === 'ALL' ||
-          (status === 'ACTIVE' && !isHidden) ||
-          (status === 'STARRED' && isStarred) ||
-          (status === 'MANUAL' && isManual) ||
-          (status === 'HIDDEN' && isHidden);
-        if (!matchStatus) return false;
+        const isIgnored = Boolean(e.meta.ignored);
+        if (status === 'IGNORED') {
+          if (!isIgnored) return false;
+        } else {
+          if (isIgnored) return false;
+          const isHidden = Boolean(e.meta.hidden);
+          const isIgnored = Boolean(e.meta.ignored);
+          const isStarred = Boolean(e.meta.starred);
+          const isManual = Boolean(e.meta.manual);
+          const matchStatus = status === 'ALL' ||
+            (status === 'ACTIVE' && !isHidden) ||
+            (status === 'STARRED' && isStarred) ||
+            (status === 'MANUAL' && isManual) ||
+            (status === 'HIDDEN' && isHidden);
+          if (!matchStatus) return false;
+        }
         if (!keyword) return true;
         const plainMeaning = stripHtmlToText(e.meta.meaning || '').toLowerCase();
         return e.word.includes(keyword) || plainMeaning.includes(keyword) || e.mergedFrom.some(m => m.includes(keyword));
@@ -1169,6 +1179,7 @@
             <button class="btn btn-sm ${isHidden ? 'btn-outline' : 'btn-done'}" onclick="toggleVocabFlag('${wJs}', 'hidden')">${isHidden ? '↩️ 取消隱藏' : '✅ 隱藏'}</button>
             <button class="btn btn-outline btn-sm" onclick="adjustVocabCount('${wJs}', 1)">＋1</button>
             <button class="btn btn-outline btn-sm" onclick="openVocabEdit('${wJs}')">${isEditing ? '收合編輯' : '✏️ 筆記 / 合併'}</button>
+            <button class="btn btn-outline btn-sm" style="color:#64748b;" onclick="toggleVocabFlag('${wJs}', 'ignored')" title="${isIgnored ? '移回單字本' : '這字永遠不會忘，移出單字本'}">${isIgnored ? '↩️ 移回單字本' : '🗑️ 永久排除'}</button>
           </div>
           ${isEditing ? `
           <div class="vocab-edit-box">
