@@ -280,6 +280,20 @@
       if (e.key === 'Escape' && copiedFormat) resetFormatPainter();
     });
 
+    // 貼上純文字時去除外部網頁雜亂格式，並綁定複製格式套用事件
+    document.addEventListener('DOMContentLoaded', () => {
+      const editor = document.getElementById('answerEditor');
+      if (editor) {
+        editor.addEventListener('paste', (e) => {
+          e.preventDefault();
+          const text = (e.clipboardData || window.clipboardData).getData('text/plain');
+          document.execCommand('insertText', false, text);
+        });
+        editor.addEventListener('mouseup', applyCopiedFormat);
+        editor.addEventListener('touchend', () => setTimeout(applyCopiedFormat, 60));
+      }
+    });
+
     // 過濾潛在危險標籤，僅保留安全顏色與階層排版
     function sanitizeRichHtml(html) {
       if (!html) return '';
