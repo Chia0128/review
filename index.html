@@ -244,8 +244,8 @@
 
         <!-- 單字搜尋與篩選 -->
         <div class="controls">
-          <input type="text" id="vocabSearchInput" class="search-box" placeholder="🔍 搜尋英文單字、片語或中文筆記" oninput="renderVocabList()" />
-          <select id="vocabFilterStatus" class="filter-box" onchange="renderVocabList()">
+          <input type="text" id="vocabSearchInput" class="search-box" placeholder="🔍 搜尋英文單字、片語或中文筆記" oninput="resetVocabLimitAndRender()" />
+          <select id="vocabFilterStatus" class="filter-box" onchange="resetVocabLimitAndRender()">
             <option value="ACTIVE">未熟</option>
             <option value="STARRED">⭐ 常錯</option>
             <option value="MANUAL">🟣 補記</option>
@@ -273,6 +273,7 @@
     let editingQuizId = null;
     let inlineImageBase64 = '';
     let editingVocabWord = null;
+    let vocabDisplayLimit = 300;
     let currentImageBase64 = '';
     let copiedFormat = null;
     let formatPainterMode = null;
@@ -1104,6 +1105,16 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
+    function resetVocabLimitAndRender() {
+      vocabDisplayLimit = 300;
+      renderVocabList();
+    }
+
+    function loadMoreVocab() {
+      vocabDisplayLimit += 300;
+      renderVocabList();
+    }
+    
     function renderVocabList() {
       const allEntries = buildVocabEntries();
       const keyword = (document.getElementById('vocabSearchInput')?.value || '').toLowerCase().trim();
@@ -1144,7 +1155,7 @@
         return;
       }
 
-      container.innerHTML = filtered.slice(0, 200).map(e => {
+      container.innerHTML = filtered.slice(0, vocabDisplayLimit).map(e => {
         const wEnc = encodeURIComponent(e.word).replace(/'/g, '%27');
         const wEsc = escapeHtml(e.word);
         const wJs = wEsc.replace(/'/g, "\\'");
@@ -1206,6 +1217,17 @@
         </div>`;
       }).join('');
 
+      if (filtered.length > vocabDisplayLimit) {
+        const remaining = filtered.length - vocabDisplayLimit;
+        container.innerHTML += `
+          <div style="text-align:center; margin: 16px 0 24px;">
+            <button class="btn btn-outline" style="width:100%; padding:10px; font-weight:600;" onclick="loadMoreVocab()">
+              ⬇️ 載入更多（已顯示 ${vocabDisplayLimit} / 共 ${filtered.length} 字，剩餘 ${remaining} 字）
+            </button>
+          </div>
+        `;
+      }
+      
       if (editingVocabWord) {
         const wEnc = encodeURIComponent(editingVocabWord).replace(/'/g, '%27');
         const editorEl = document.getElementById(`v-meaning-${wEnc}`);
