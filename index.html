@@ -164,12 +164,12 @@
           </div>
           <div class="form-group">
             <label>考題題目</label>
-            <textarea id="question" rows="3" placeholder="輸入完整考題內容..."></textarea>
+            <textarea id="question" rows="3" placeholder="輸入完整考題內容"></textarea>
           </div>
           <div class="form-group">
-            <label>擬答 / 因果鏈 / 筆記文字</label>
+            <label>擬答 / 因果鏈 / 關鍵字 / 筆記文字</label>
             <div id="quizToolbarWrap"></div>
-            <div id="answerEditor" class="rich-editor" contenteditable="true" data-placeholder="輸入關鍵字、法條重點或因果推導階層..."></div>
+            <div id="answerEditor" class="rich-editor" contenteditable="true" data-placeholder="輸入文字"></div>
           </div>
           <div class="form-group">
             <label>📷 附加答案 / 筆記照片（自動壓縮並同步至私人雲端）</label>
@@ -189,9 +189,9 @@
 
         <!-- 搜尋與篩選列 -->
         <div class="controls">
-          <input type="text" id="searchInput" class="search-box" placeholder="🔍 搜尋題目、答案關鍵字或年度..." oninput="renderList()" />
+          <input type="text" id="searchInput" class="search-box" placeholder="🔍 搜尋題目、關鍵字或年度" oninput="renderList()" />
           <select id="filterCategory" class="filter-box" onchange="renderList()">
-            <option value="ALL">全部科目 (6科)</option>
+            <option value="ALL">全部科目</option>
             <option value="天氣學">天氣學</option>
             <option value="大氣科學">大氣科學</option>
             <option value="大氣測計學">大氣測計學</option>
@@ -200,8 +200,8 @@
             <option value="法學">法學</option>
           </select>
           <select id="filterStatus" class="filter-box" onchange="renderList()">
-            <option value="ACTIVE">未讀（隱藏已讀）</option>
-            <option value="HIDDEN">已隱藏（已讀完）</option>
+            <option value="ACTIVE">未讀</option>
+            <option value="HIDDEN">已隱藏</option>
             <option value="ALL">顯示全部</option>
           </select>
         </div>
@@ -244,12 +244,12 @@
 
         <!-- 單字搜尋與篩選 -->
         <div class="controls">
-          <input type="text" id="vocabSearchInput" class="search-box" placeholder="🔍 搜尋英文單字、片語或中文筆記..." oninput="renderVocabList()" />
+          <input type="text" id="vocabSearchInput" class="search-box" placeholder="🔍 搜尋英文單字、片語或中文筆記" oninput="renderVocabList()" />
           <select id="vocabFilterStatus" class="filter-box" onchange="renderVocabList()">
-            <option value="ACTIVE">未熟（隱藏已熟）</option>
-            <option value="STARRED">⭐ 只看常錯星號</option>
-            <option value="MANUAL">🟣 只看手動補記</option>
-            <option value="HIDDEN">✅ 已熟隱藏</option>
+            <option value="ACTIVE">未熟</option>
+            <option value="STARRED">⭐ 常錯</option>
+            <option value="MANUAL">🟣 補記</option>
+            <option value="HIDDEN">✅ 隱藏</option>
             <option value="ALL">顯示全部</option>
           </select>
         </div>
@@ -375,7 +375,7 @@
       };
       formatPainterMode = 'single';
       lastPainterClickTime = now;
-      updateAllPainterButtons('active', '🖌️ 請反白目標文字...');
+      updateAllPainterButtons('active', '🖌️ 請選取目標文字');
     }
 
     function applyCopiedFormat(editor) {
@@ -870,7 +870,7 @@
             <div>
               <span class="badge ${isCommon ? 'common' : ''}">${item.category}</span>
               <span class="year">${item.year}</span>
-              ${isHidden ? '<span class="badge done-tag">已讀隱藏</span>' : ''}
+              ${isHidden ? '<span class="badge done-tag">隱藏</span>' : ''}
               ${item.image ? '<span style="margin-left:6px; font-size:0.8rem;">📷</span>' : ''}
             </div>
             <span style="color:#94a3b8; font-size:0.8rem;">#${String(item.id).slice(-4)}</span>
@@ -883,7 +883,7 @@
           </div>
           <div class="card-actions">
             <button class="btn btn-outline" onclick="toggleAnswer(${item.id})">👁️ 顯示 / 隱藏答案</button>
-            <button class="btn ${isHidden ? 'btn-outline' : 'btn-done'}" onclick="toggleItemHidden(${item.id})">${isHidden ? '↩️ 取消隱藏' : '✅ 已讀隱藏'}</button>
+            <button class="btn ${isHidden ? 'btn-outline' : 'btn-done'}" onclick="toggleItemHidden(${item.id})">${isHidden ? '↩️ 取消隱藏' : '✅ 隱藏'}</button>
             <button class="btn btn-outline" onclick="editItem(${item.id})">${isEditing ? '收合編輯' : '✏️ 編輯'}</button>
             <button class="btn btn-danger" onclick="deleteItem(${item.id})">刪除</button>
           </div>
@@ -908,7 +908,7 @@
             <div>
               <label>擬答 / 因果鏈 / 筆記文字</label>
               ${buildToolbarHtml(`q-ans-${item.id}`)}
-              <div id="q-ans-${item.id}" class="rich-editor" contenteditable="true" data-placeholder="輸入關鍵字、法條重點或因果推導階層..."></div>
+              <div id="q-ans-${item.id}" class="rich-editor" contenteditable="true" data-placeholder="輸入關鍵字、法條重點或因果推導階層"></div>
             </div>
             <div>
               <label>📷 附加答案 / 筆記照片</label>
@@ -1146,7 +1146,7 @@
               ${isManual ? '<span class="badge manual-tag">手動</span>' : ''}
               ${isHidden ? '<span class="badge done-tag">已熟</span>' : ''}
             </div>
-            <span class="vocab-count">出現 ${e.totalCount} 題</span>
+            <span class="vocab-count"> ${e.totalCount} 題</span>
           </div>
           ${e.mergedFrom.length ? `<div class="vocab-merged">🔗 已合併詞形：${escapeHtml(e.mergedFrom.join(', '))}</div>` : ''}
           ${safeMeaningHtml ? `<div id="v-note-${wEnc}" class="vocab-meaning hidden"><div class="ans-rich-content">${safeMeaningHtml}</div></div>` : ''}
@@ -1154,7 +1154,7 @@
             ${safeMeaningHtml ? `<button class="btn btn-outline btn-sm" onclick="toggleVocabNote('${wEnc}')">👁️ 顯示 / 隱藏筆記</button>` : ''}
             <button class="btn btn-outline btn-sm" onclick="lookupVocabInQuiz('${wJs}', '${escapeHtml(mergedStr).replace(/'/g, "\\'")}')">🔍 查考題</button>
             <button class="btn btn-sm ${isStarred ? 'btn-star' : 'btn-outline'}" onclick="toggleVocabFlag('${wJs}', 'starred')">${isStarred ? '⭐ 已標記' : '☆ 常錯'}</button>
-            <button class="btn btn-sm ${isHidden ? 'btn-outline' : 'btn-done'}" onclick="toggleVocabFlag('${wJs}', 'hidden')">${isHidden ? '↩️ 取消隱藏' : '✅ 已熟隱藏'}</button>
+            <button class="btn btn-sm ${isHidden ? 'btn-outline' : 'btn-done'}" onclick="toggleVocabFlag('${wJs}', 'hidden')">${isHidden ? '↩️ 取消隱藏' : '✅ 隱藏'}</button>
             <button class="btn btn-outline btn-sm" onclick="adjustVocabCount('${wJs}', 1)">＋1</button>
             <button class="btn btn-outline btn-sm" onclick="openVocabEdit('${wJs}')">${isEditing ? '收合編輯' : '✏️ 筆記 / 合併'}</button>
           </div>
@@ -1163,7 +1163,7 @@
             <div>
               <label>中文解釋 / 記憶筆記</label>
               ${buildToolbarHtml(`v-meaning-${wEnc}`)}
-              <div id="v-meaning-${wEnc}" class="rich-editor vocab-rich-editor" contenteditable="true" data-placeholder="輸入中文意思、詞性、同義字或階層整理..."></div>
+              <div id="v-meaning-${wEnc}" class="rich-editor vocab-rich-editor" contenteditable="true" data-placeholder="輸入中文意思、詞性、同義字或階層整理"></div>
             </div>
             <div>
               <label>🔗 合併至原形（選填，例如把 froze 填寫 freeze 即可合併計算）</label>
